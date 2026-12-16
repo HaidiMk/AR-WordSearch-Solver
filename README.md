@@ -163,3 +163,28 @@ python -m ar_wordsearch --source snapshots --words words.txt --loop --debug
 python -m ar_wordsearch --source http://<IP>:8080/video --words words.txt --debug
 python -m ar_wordsearch --source 0 --words words.txt --debug
 ```
+
+---
+
+## المرحلة T4 — Tracking & Robustness (Real-Time $\ge 15$ FPS)
+
+تنقل T4 النظام من القراءة المتكررة على كل إطار إلى تشغيل حي سلس ومستقر عبر **Classical CV** فقط (`ar_wordsearch/tracker.py`):
+- **آلة الحالات الخمس (`TrackingState`):** `SEARCH → LOCK → READ → TRACK ↔ LOST → SEARCH`.
+- **تقليص الكشف الكامل إلى $\le 20\%$ من الإطارات:** بعد تثبيت الشبكة وقراءتها، يعمل التتبّع في `TRACK` عبر **Pyramidal Lucas-Kanade Optical Flow** (`cv2.calcOpticalFlowPyrLK`) على الإطار المصغّر `640×360` مع ترشيح `Forward-Backward` وحساب **RANSAC Homography** مباشرةً من الإحداثيات القانونية للشبكة (بلا انجراف تراكمي `Drift`، وبلا استدعاء T2 أو T3).
+- **بوابة الاهتزاز (`Motion Blur Gate`):** فحص مزدوج لحدة الشبكة عبر تباين Laplacian (`min_warped_blur = 65.0`) وتناظر تدرّجات Sobel الاتجاهية (`min_grad_axis_ratio = 0.40`) لرفض الإطارات المهتزة قبل تشغيل `LetterReader`.
+- **التصويت الزمني (`TemporalLetterVoter`):** دمج مرشّحي `Top-3` عبر 3 إطارات حادة داخل `READ` (مع حسم الاتجاه مرة واحدة فقط) للقضاء على أخطاء القراءة اللحظية.
+- **منع الاهتزاز (`Adaptive Anti-Jitter EMA`):** تنعيم تكيّفي للزوايا يخمد الارتعاش عند الثبات ويبقى فورياً بلا تأخير عند الحركة السريعة.
+- **مقاومة التغطية والاستعادة السريعة (`Occlusion & Re-Acquisition`):** تحمّل تغطية جزئية $\ge 25\%$ عبر `RANSAC` وتجديد النقاط، وعند الفقدان الكامل (`LOST`) تُستعاد الرقعة نفسها فوراً بـ **ORB + BFMatcher + RANSAC** دون إعادة قراءة الحروف.
+
+### أوامر التشغيل والتحقق لـ T4
+```bash
+# 1) اختبارات الوحدة الكاملة (T1 + T2 + T3 + T4 — 44 اختباراً)
+python -m unittest discover -s tests -v
+
+# 2) تجارب T4 الكمية والرسوم (السرعة، نسبة الكشف <=20%، الجيتر، التغطية، أصغر حجم خلية)
+python experiments/t4_experiments.py --words words.txt --out-dir results/t4
+
+# 3) التشغيل الحي (مع التتبّع مفعّلاً افتراضياً — اضغط [t] للمقارنة الحية مع T3، و[r] لتبديل الورقة)
+python -m ar_wordsearch --source http://<IP>:8080/video --words words.txt --debug
+python -m ar_wordsearch --source 0 --words words.txt --debug
+```

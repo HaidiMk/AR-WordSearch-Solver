@@ -1,7 +1,8 @@
-"""Main CLI entry point for Real-Time AR Word Search Solver.
+"""Main CLI entry point for Real-Time AR Word Search Solver (T1 + T2 + T3 + T4).
 
 Run with:
     python -m ar_wordsearch --source 0 --words words.txt
+    python -m ar_wordsearch --source http://192.168.x.x:8080/video --words words.txt --debug
 """
 
 from __future__ import annotations
@@ -18,6 +19,14 @@ from .grid_detector import GridDetectionResult, detect_grid, draw_grid_overlay
 from .letter_reader import LetterReader
 from .preprocessing import preprocess_frame
 from .timer import FPSCounter, StageTimer
+from .tracker import (
+    STATE_COLORS_BGR,
+    TrackerConfig,
+    TrackerStepResult,
+    TrackingState,
+    WordSearchTracker,
+    draw_tracking_debug_overlay,
+)
 from .video_source import VideoSource
 from .word_search import (
     PuzzleSolveResult,
@@ -50,12 +59,15 @@ def draw_hud(
     blur_score: float,
     grid_res: Optional[GridDetectionResult],
     solve_res: Optional[PuzzleSolveResult],
+    step_res: Optional[TrackerStepResult],
+    tracker: Optional[WordSearchTracker],
+    tracking_enabled: bool,
     paused: bool,
     debug: bool,
     snapshot_count: int,
     source_label: str,
 ) -> np.ndarray:
-    """Draw compact top HUD showing grid/search status, FPS, timings, and controls."""
+    """Draw compact top HUD showing T4 state, grid/search status, FPS, timings, and controls."""
     vis = frame.copy()
     h, w = vis.shape[:2]
     bar_h = 88
@@ -63,43 +75,62 @@ def draw_hud(
     cv2.rectangle(overlay, (0, 0), (w, bar_h), (20, 24, 32), -1)
     cv2.addWeighted(overlay, 0.72, vis, 0.28, 0.0, vis)
 
+    if tracking_enabled and step_res is not None:
+        st = step_res.state
+        status_color = STATE_COLORS_BGR.get(st, (220, 220, 220))
+        if st == TrackingState.READ:
+            v, tgt = step_res.read_progress
+            prefix = f"T4 [{st.value} {v}/{tgt}]"
+            if step_res.blur_rejected:
+                prefix += " BLUR-SKIP"
+        elif st == TrackingState.LOCK:
+            prefix = f"T4 [{st.value}]"
+            if step_res.blur_rejected:
+                prefix += " BLUR-SKIP"
+        elif st == TrackingState.TRACK:
+            det_pct = 100.0 * tracker.stats.full_detect_ratio if tracker else 0.0
+            prefix = f"T4 [TRACK | pts={step_res.inlier_count} | det={det_pct:.1f}%]"
+        else:
+            prefix = f"T4 [{st.value}]"
+    else:
+        prefix = "T3 [NO-TRACK]"
+        status_color = (110, 255, 160) if grid_res is not None else (90, 140, 255)
+
     if paused:
-        status = "PAUSED"
+        prefix = f"PAUSED ({prefix})"
         status_color = (0, 220, 255)
-    elif grid_res is not None and solve_res is not None:
-        status = (
-            f"GRID {grid_res.rows}x{grid_res.cols} | Rot {solve_res.rotation_deg}deg | "
+
+    if grid_res is not None and solve_res is not None:
+        grid_info = (
+            f"{grid_res.rows}x{grid_res.cols} rot={solve_res.rotation_deg} | "
             f"Words {solve_res.found_count}/{solve_res.total_words}"
         )
         if solve_res.tolerant_count > 0:
-            status += f" ({solve_res.tolerant_count}?)"
-        status_color = (110, 255, 160)
+            grid_info += f" ({solve_res.tolerant_count}?)"
     elif grid_res is not None:
-        status = f"GRID {grid_res.rows}x{grid_res.cols} (score={grid_res.score:.2f})"
-        status_color = (110, 255, 160)
+        grid_info = f"{grid_res.rows}x{grid_res.cols}"
     else:
-        status = "NO GRID"
-        status_color = (90, 140, 255)
+        grid_info = "NO GRID"
 
     line1 = (
-        f"T3: {status} | FPS: {fps_counter.current_fps:5.1f} "
-        f"(Median/1s: {fps_counter.windowed_median_fps:5.1f}) | Blur: {blur_score:5.1f}"
+        f"{prefix} {grid_info} | FPS: {fps_counter.current_fps:4.1f} "
+        f"(Med/1s: {fps_counter.windowed_median_fps:4.1f}) | Blur: {blur_score:5.1f}"
     )
     timings = timer.summary()
     timing_str = " | ".join(f"{k}: {v:.1f}ms" for k, v in timings.items())
     line2 = f"Timings -> {timing_str}" if timing_str else "Timings -> warming up..."
     line3 = (
-        f"Source: {source_label} | Snapshots: {snapshot_count} | "
-        "Keys: [q] Quit  [Space] Pause  [s] Snapshot  [d] Debug  [r] Reset"
+        f"Source: {source_label} | Snaps: {snapshot_count} | "
+        "[q] Quit  [Space] Pause  [s] Snap  [d] Debug  [r] Reset  [t] Track ON/OFF"
     )
 
-    cv2.putText(vis, line1, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.54, status_color, 2)
-    cv2.putText(vis, line2, (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.49, (235, 235, 235), 1)
-    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.47, (180, 210, 255), 1)
+    cv2.putText(vis, line1, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.50, status_color, 2, cv2.LINE_AA)
+    cv2.putText(vis, line2, (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (235, 235, 235), 1, cv2.LINE_AA)
+    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (180, 210, 255), 1, cv2.LINE_AA)
 
     if debug:
         cv2.putText(
-            vis, "DEBUG ON", (w - 135, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 200, 255), 2
+            vis, "DEBUG ON", (w - 130, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 200, 255), 2, cv2.LINE_AA
         )
     return vis
 
@@ -110,17 +141,17 @@ def _make_debug_side_panel(
     small_binary: np.ndarray,
     panel_size: tuple[int, int],
 ) -> np.ndarray:
-    """Render rotated warped grid with recognized letters & confidences in debug mode."""
+    """Render rotated warped grid with recognized/voted letters & confidences in debug mode."""
     pw, ph = panel_size
-    if grid_res is None:
+    if grid_res is None or grid_res.warped_bgr.size == 0:
         panel = cv2.cvtColor(small_binary, cv2.COLOR_GRAY2BGR)
         panel = cv2.resize(panel, (pw, ph))
         cv2.putText(
             panel,
-            "No Grid Detected (Adaptive Binary)",
+            "Searching Grid (Adaptive Binary)",
             (12, 28),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.60,
+            0.58,
             (90, 140, 255),
             2,
         )
@@ -183,9 +214,9 @@ def _make_debug_side_panel(
     y0 = 36 + (avail_h - nh) // 2
     canvas[y0 : y0 + nh, x0 : x0 + nw] = resized
 
-    title = f"Warped & Read ({rows}x{cols}, rot={rot_k * 90}deg)"
+    title = f"Locked Grid ({rows}x{cols}, rot={rot_k * 90}deg)"
     cv2.putText(
-        canvas, title, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (110, 255, 160), 2
+        canvas, title, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (110, 255, 160), 2
     )
     return canvas
 
@@ -201,7 +232,7 @@ def window_closed(win_name: str) -> bool:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m ar_wordsearch",
-        description="Real-Time AR Word Search Solver (Classical CV)",
+        description="Real-Time AR Word Search Solver (Classical CV — T1 to T4)",
     )
     parser.add_argument(
         "--source",
@@ -223,7 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-width",
         type=int,
         default=640,
-        help="Downscaled width for fast grid detection (default: 640).",
+        help="Downscaled width for fast grid detection & tracking (default: 640).",
     )
     parser.add_argument(
         "--mirror",
@@ -238,12 +269,23 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="Show side-by-side warped grid with recognized letters & confidences.",
+        help="Show side-by-side locked grid, recognized letters, and tracked Optical Flow points.",
     )
     parser.add_argument(
         "--no-tolerant",
         action="store_true",
         help="Disable tolerant search fallback (exact word search only).",
+    )
+    parser.add_argument(
+        "--no-tracking",
+        action="store_true",
+        help="Disable T4 tracking (run T2+T3 per frame for baseline comparison).",
+    )
+    parser.add_argument(
+        "--vote-frames",
+        type=int,
+        default=3,
+        help="Number of sharp frames to vote over during READ state (default: 3).",
     )
     parser.add_argument(
         "--snapshots-dir",
@@ -276,10 +318,13 @@ def main(argv: list[str] | None = None) -> int:
     timer = StageTimer(window_size=30)
     paused = False
     debug = args.debug
+    tracking_enabled = not args.no_tracking
+
     last_frame: np.ndarray | None = None
     last_prep = None
     last_grid: Optional[GridDetectionResult] = None
     last_solve: Optional[PuzzleSolveResult] = None
+    last_step: Optional[TrackerStepResult] = None
 
     win_name = "AR Word Search Solver"
 
@@ -303,6 +348,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"Resolution: frames resized to {args.width}x{args.height} (target).")
 
+        is_single_image = src.source_type == "image_file"
+        cfg = TrackerConfig(
+            lock_confirm_frames=1 if is_single_image else 2,
+            read_vote_frames=1 if is_single_image else max(1, args.vote_frames),
+            allow_tolerant=not args.no_tolerant,
+        )
+        tracker = WordSearchTracker(words=words, reader=reader, config=cfg)
+
         while True:
             if not paused or last_frame is None:
                 timer.start("capture")
@@ -316,21 +369,28 @@ def main(argv: list[str] | None = None) -> int:
                 last_prep = preprocess_frame(frame, max_width=args.max_width)
                 timer.stop("preprocess")
 
-                timer.start("grid_detect")
-                last_grid = detect_grid(last_prep)
-                timer.stop("grid_detect")
-
-                if last_grid is not None:
-                    timer.start("read_search")
-                    last_solve = solve_best_orientation(
-                        last_grid,
-                        words,
-                        reader,
-                        allow_tolerant=not args.no_tolerant,
-                    )
-                    timer.stop("read_search")
+                if tracking_enabled:
+                    timer.start("track_step")
+                    last_step = tracker.update(last_prep)
+                    timer.stop("track_step")
+                    last_grid = last_step.grid_result
+                    last_solve = last_step.solve_result
                 else:
-                    last_solve = None
+                    last_step = None
+                    timer.start("grid_detect")
+                    last_grid = detect_grid(last_prep)
+                    timer.stop("grid_detect")
+                    if last_grid is not None:
+                        timer.start("read_search")
+                        last_solve = solve_best_orientation(
+                            last_grid,
+                            words,
+                            reader,
+                            allow_tolerant=not args.no_tolerant,
+                        )
+                        timer.stop("read_search")
+                    else:
+                        last_solve = None
 
                 fps_counter.tick()
 
@@ -338,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
 
             if not args.no_display:
                 annotated = draw_grid_overlay(last_frame, last_grid, show_cells=debug)
+                if debug and tracking_enabled and last_step is not None:
+                    annotated = draw_tracking_debug_overlay(annotated, last_step)
                 if last_grid is not None and last_solve is not None:
                     annotated = draw_word_matches_overlay(annotated, last_grid, last_solve)
                 annotated = draw_word_status_bar(annotated, words, last_solve)
@@ -348,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
                     blur_score=last_prep.blur_score,
                     grid_res=last_grid,
                     solve_res=last_solve,
+                    step_res=last_step,
+                    tracker=tracker,
+                    tracking_enabled=tracking_enabled,
                     paused=paused,
                     debug=debug,
                     snapshot_count=snapshot_count,
@@ -375,8 +440,16 @@ def main(argv: list[str] | None = None) -> int:
                 elif key == ord("d"):
                     debug = not debug
                 elif key == ord("r"):
+                    tracker.reset(reset_stats=True)
                     fps_counter.reset()
                     timer.reset()
+                    print("Tracker & timers reset -> SEARCH")
+                elif key == ord("t"):
+                    tracking_enabled = not tracking_enabled
+                    tracker.reset(reset_stats=True)
+                    fps_counter.reset()
+                    timer.reset()
+                    print(f"T4 Tracking {'ENABLED' if tracking_enabled else 'DISABLED (T3 per-frame)'}")
                 elif key == ord("s"):
                     snapshot_count += 1
                     out_path = snapshots_dir / f"snap_{session_id}_{snapshot_count:03d}.png"
@@ -390,6 +463,13 @@ def main(argv: list[str] | None = None) -> int:
         f"Processed {src.frame_count} frames | Median FPS (1s windows): {fps_counter.windowed_median_fps:.2f} | "
         f"Avg timings (ms): { {k: round(v, 2) for k, v in timer.summary().items()} }"
     )
+    if tracking_enabled and tracker.stats.total_frames > 0:
+        print(
+            f"T4 Tracker Stats -> Full-Detect: {tracker.stats.full_detect_frames}/{tracker.stats.total_frames} "
+            f"({100.0 * tracker.stats.full_detect_ratio:.1f}%) | Track: {tracker.stats.track_frames} | "
+            f"ORB Re-acq: {tracker.stats.orb_reacq_frames} | Blur Skipped: {tracker.stats.blur_skipped_frames} | "
+            f"States: {tracker.stats.state_counts}"
+        )
     return 0
 
 
