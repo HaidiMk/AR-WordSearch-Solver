@@ -1,0 +1,16 @@
+image,case,rotation_deg,distance,lighting,occlusion,motion,checked,notes
+01_ref_straight.png,01 straight normal,0,medium,normal,none,no,estimated,مرجعية - الورقة مستقيمة
+02_rot_30deg.png,02 rotated 30deg,30,medium,normal,none,no,estimated,ميلان حوالي 30 درجة
+03_rot_45deg.png,07 strong tilt 45deg,45,medium,normal,none,no,estimated,ميلان حوالي 45 درجة (الحالة 7)
+03_rotated_180deg.png,03 upside down,180,medium,normal,none,no,estimated,مقلوبة
+04_rotated_90cw.png,04 rotated 90 cw,90,medium,normal,none,no,estimated,مدورة 90 مع عقارب الساعة
+01_normal_90ccw.png,04b rotated 90 ccw (extra),-90,medium,normal,none,no,estimated,إضافية - مدورة 90 عكس عقارب الساعة
+04_partial_shadow.png,08 partial shadow,0,medium,shadow,none,no,estimated,ظل واضح على جزء من الشبكة
+05_low_light.png,09 low light,0,medium,low,none,no,estimated,إضاءة خافتة على كامل الصورة
+06_occlusion_pen.png,10 occlusion pen,0,medium,normal,pen,no,estimated,قلم يغطي جزء من الشبكة
+07_far_distance.png,05 far distance,0,far,normal,none,no,estimated,الورقة صغيرة داخل الإطار
+08_close_distance.png,06 near distance,0,near,normal,none,no,estimated,الورقة تملأ الإطار
+09_motion_blur_real.png,11 camera motion blur,0,medium,normal,none,yes,estimated,حركة حقيقية للكاميرا - ضبابية قوية
+02_rotated_diagonal_cropped.png,02b bent cropped (extra),30,medium,normal,none,no,estimated,إضافية - ورقة مجعّدة وخارج الإطار جزئياً
+10_no_grid_empty_desk.png,12 empty table negative,none,none,normal,none,no,estimated,حالة سلبية - لا توجد ورقة
+
