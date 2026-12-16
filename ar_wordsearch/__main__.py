@@ -1,8 +1,9 @@
-"""Main CLI entry point for Real-Time AR Word Search Solver (T1 + T2 + T3 + T4).
+"""Main CLI entry point for Real-Time AR Word Search Solver (T1 + T2 + T3 + T4 + T5).
 
-Run with:
+Single-command integrated application:
     python -m ar_wordsearch --source 0 --words words.txt
     python -m ar_wordsearch --source http://192.168.x.x:8080/video --words words.txt --debug
+    python -m ar_wordsearch --source 0 --words words.txt --mirror
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import List, Optional
 import cv2
 import numpy as np
 
+from .ar_overlay import AROverlayProjector, ProjectionStats
 from .grid_detector import GridDetectionResult, detect_grid, draw_grid_overlay
 from .letter_reader import LetterReader
 from .preprocessing import preprocess_frame
@@ -30,7 +32,6 @@ from .tracker import (
 from .video_source import VideoSource
 from .word_search import (
     PuzzleSolveResult,
-    draw_word_matches_overlay,
     draw_word_status_bar,
     solve_best_orientation,
 )
@@ -60,14 +61,16 @@ def draw_hud(
     grid_res: Optional[GridDetectionResult],
     solve_res: Optional[PuzzleSolveResult],
     step_res: Optional[TrackerStepResult],
+    proj_stats: Optional[ProjectionStats],
     tracker: Optional[WordSearchTracker],
     tracking_enabled: bool,
+    occlusion_enabled: bool,
     paused: bool,
     debug: bool,
     snapshot_count: int,
     source_label: str,
 ) -> np.ndarray:
-    """Draw compact top HUD showing T4 state, grid/search status, FPS, timings, and controls."""
+    """Draw compact top HUD showing State, FPS, timings, occlusion & controls on the live frame."""
     vis = frame.copy()
     h, w = vis.shape[:2]
     bar_h = 88
@@ -80,24 +83,24 @@ def draw_hud(
         status_color = STATE_COLORS_BGR.get(st, (220, 220, 220))
         if st == TrackingState.READ:
             v, tgt = step_res.read_progress
-            prefix = f"T4 [{st.value} {v}/{tgt}]"
+            prefix = f"[{st.value} {v}/{tgt}]"
             if step_res.blur_rejected:
                 prefix += " BLUR-SKIP"
         elif st == TrackingState.LOCK:
-            prefix = f"T4 [{st.value}]"
+            prefix = f"[{st.value}]"
             if step_res.blur_rejected:
                 prefix += " BLUR-SKIP"
         elif st == TrackingState.TRACK:
             det_pct = 100.0 * tracker.stats.full_detect_ratio if tracker else 0.0
-            prefix = f"T4 [TRACK | pts={step_res.inlier_count} | det={det_pct:.1f}%]"
+            prefix = f"[TRACK | pts={step_res.inlier_count} | det={det_pct:.1f}%]"
         else:
-            prefix = f"T4 [{st.value}]"
+            prefix = f"[{st.value}]"
     else:
-        prefix = "T3 [NO-TRACK]"
+        prefix = "[NO-TRACK]"
         status_color = (110, 255, 160) if grid_res is not None else (90, 140, 255)
 
     if paused:
-        prefix = f"PAUSED ({prefix})"
+        prefix = f"PAUSED {prefix}"
         status_color = (0, 220, 255)
 
     if grid_res is not None and solve_res is not None:
@@ -112,25 +115,31 @@ def draw_hud(
     else:
         grid_info = "NO GRID"
 
+    occ_txt = ""
+    if occlusion_enabled and proj_stats is not None and proj_stats.occluded_fraction > 0.005:
+        occ_txt = f" | Occ: {100.0 * proj_stats.occluded_fraction:4.1f}%"
+    elif not occlusion_enabled:
+        occ_txt = " | Occ: OFF"
+
     line1 = (
         f"{prefix} {grid_info} | FPS: {fps_counter.current_fps:4.1f} "
-        f"(Med/1s: {fps_counter.windowed_median_fps:4.1f}) | Blur: {blur_score:5.1f}"
+        f"(Med/1s: {fps_counter.windowed_median_fps:4.1f}) | Blur: {blur_score:5.1f}{occ_txt}"
     )
     timings = timer.summary()
     timing_str = " | ".join(f"{k}: {v:.1f}ms" for k, v in timings.items())
     line2 = f"Timings -> {timing_str}" if timing_str else "Timings -> warming up..."
     line3 = (
         f"Source: {source_label} | Snaps: {snapshot_count} | "
-        "[q] Quit  [Space] Pause  [s] Snap  [d] Debug  [r] Reset  [t] Track ON/OFF"
+        "[q] Quit  [Space] Pause  [s] Snap  [d] Debug  [r] Reset  [t] Track  [o] Occlusion"
     )
 
-    cv2.putText(vis, line1, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.50, status_color, 2, cv2.LINE_AA)
-    cv2.putText(vis, line2, (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (235, 235, 235), 1, cv2.LINE_AA)
-    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (180, 210, 255), 1, cv2.LINE_AA)
+    cv2.putText(vis, line1, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.49, status_color, 2, cv2.LINE_AA)
+    cv2.putText(vis, line2, (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.47, (235, 235, 235), 1, cv2.LINE_AA)
+    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 210, 255), 1, cv2.LINE_AA)
 
     if debug:
         cv2.putText(
-            vis, "DEBUG ON", (w - 130, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 200, 255), 2, cv2.LINE_AA
+            vis, "DEBUG ON", (w - 125, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.56, (0, 200, 255), 2, cv2.LINE_AA
         )
     return vis
 
@@ -138,10 +147,11 @@ def draw_hud(
 def _make_debug_side_panel(
     grid_res: Optional[GridDetectionResult],
     solve_res: Optional[PuzzleSolveResult],
+    occ_mask_small: Optional[np.ndarray],
     small_binary: np.ndarray,
     panel_size: tuple[int, int],
 ) -> np.ndarray:
-    """Render rotated warped grid with recognized/voted letters & confidences in debug mode."""
+    """Render rotated warped grid with recognized letters, confidences & occlusion tint in debug mode."""
     pw, ph = panel_size
     if grid_res is None or grid_res.warped_bgr.size == 0:
         panel = cv2.cvtColor(small_binary, cv2.COLOR_GRAY2BGR)
@@ -158,6 +168,17 @@ def _make_debug_side_panel(
         return panel
 
     warped = grid_res.warped_bgr.copy()
+
+    # Tint occluded regions red in debug view so occlusion mask is easy to inspect
+    if occ_mask_small is not None and np.any(occ_mask_small):
+        occ_full = cv2.resize(
+            occ_mask_small, (warped.shape[1], warped.shape[0]), interpolation=cv2.INTER_NEAREST
+        )
+        m = occ_full > 0
+        tint = warped.copy()
+        tint[m] = (40, 40, 220)
+        cv2.addWeighted(tint, 0.45, warped, 0.55, 0.0, warped)
+
     rot_k = solve_res.rotation_k if solve_res is not None else 0
     if rot_k == 1:
         warped = cv2.rotate(warped, cv2.ROTATE_90_CLOCKWISE)
@@ -215,8 +236,10 @@ def _make_debug_side_panel(
     canvas[y0 : y0 + nh, x0 : x0 + nw] = resized
 
     title = f"Locked Grid ({rows}x{cols}, rot={rot_k * 90}deg)"
+    if occ_mask_small is not None and np.any(occ_mask_small):
+        title += f" | Red=Occluded ({100.0 * (occ_mask_small > 0).mean():.0f}%)"
     cv2.putText(
-        canvas, title, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (110, 255, 160), 2
+        canvas, title, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (110, 255, 160), 2
     )
     return canvas
 
@@ -232,7 +255,7 @@ def window_closed(win_name: str) -> bool:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m ar_wordsearch",
-        description="Real-Time AR Word Search Solver (Classical CV — T1 to T4)",
+        description="Real-Time AR Word Search Solver (Classical CV — T1 to T5)",
     )
     parser.add_argument(
         "--source",
@@ -259,7 +282,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mirror",
         action="store_true",
-        help="Flip camera horizontally (useful for mirrored webcams).",
+        help="Flip camera horizontally (for webcams that mirror the image).",
     )
     parser.add_argument(
         "--loop",
@@ -269,7 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="Show side-by-side locked grid, recognized letters, and tracked Optical Flow points.",
+        help="Show side-by-side locked grid, recognized letters, tracked points & occlusion mask.",
     )
     parser.add_argument(
         "--no-tolerant",
@@ -280,6 +303,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-tracking",
         action="store_true",
         help="Disable T4 tracking (run T2+T3 per frame for baseline comparison).",
+    )
+    parser.add_argument(
+        "--no-occlusion",
+        action="store_true",
+        help="Disable T5 hand/pen occlusion masking on the AR overlay.",
     )
     parser.add_argument(
         "--vote-frames",
@@ -319,12 +347,20 @@ def main(argv: list[str] | None = None) -> int:
     paused = False
     debug = args.debug
     tracking_enabled = not args.no_tracking
+    occlusion_enabled = not args.no_occlusion
+
+    projector = AROverlayProjector(
+        alpha=0.42,
+        enable_occlusion_mask=occlusion_enabled,
+        mask_size=128,
+    )
 
     last_frame: np.ndarray | None = None
     last_prep = None
     last_grid: Optional[GridDetectionResult] = None
     last_solve: Optional[PuzzleSolveResult] = None
     last_step: Optional[TrackerStepResult] = None
+    last_proj_stats: Optional[ProjectionStats] = None
 
     win_name = "AR Word Search Solver"
 
@@ -392,16 +428,36 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         last_solve = None
 
+                # T5: Cached AR Overlay Projection via Inverse Homography + Occlusion Masking
+                projector.enable_occlusion_mask = occlusion_enabled
+                timer.start("ar_project")
+                projected_frame, last_proj_stats = projector.project(
+                    last_frame, last_grid, last_solve, prep=last_prep
+                )
+                timer.stop("ar_project")
+
                 fps_counter.tick()
+            else:
+                assert last_frame is not None and last_prep is not None
+                projector.enable_occlusion_mask = occlusion_enabled
+                projected_frame, last_proj_stats = projector.project(
+                    last_frame, last_grid, last_solve, prep=last_prep
+                )
 
             assert last_frame is not None and last_prep is not None
 
             if not args.no_display:
-                annotated = draw_grid_overlay(last_frame, last_grid, show_cells=debug)
-                if debug and tracking_enabled and last_step is not None:
-                    annotated = draw_tracking_debug_overlay(annotated, last_step)
-                if last_grid is not None and last_solve is not None:
-                    annotated = draw_word_matches_overlay(annotated, last_grid, last_solve)
+                # In clean AR mode, show only subtle border while locking/reading or full debug overlay in debug mode
+                if debug:
+                    annotated = draw_grid_overlay(projected_frame, last_grid, show_cells=True)
+                    if tracking_enabled and last_step is not None:
+                        annotated = draw_tracking_debug_overlay(annotated, last_step)
+                elif last_grid is not None and last_solve is None:
+                    # Subtle grid outline during LOCK / READ before words are projected
+                    annotated = draw_grid_overlay(projected_frame, last_grid, show_cells=False)
+                else:
+                    annotated = projected_frame
+
                 annotated = draw_word_status_bar(annotated, words, last_solve)
                 display = draw_hud(
                     annotated,
@@ -411,8 +467,10 @@ def main(argv: list[str] | None = None) -> int:
                     grid_res=last_grid,
                     solve_res=last_solve,
                     step_res=last_step,
+                    proj_stats=last_proj_stats,
                     tracker=tracker,
                     tracking_enabled=tracking_enabled,
+                    occlusion_enabled=occlusion_enabled,
                     paused=paused,
                     debug=debug,
                     snapshot_count=snapshot_count,
@@ -424,7 +482,11 @@ def main(argv: list[str] | None = None) -> int:
                     half_h = display.shape[0] // 2
                     main_resized = cv2.resize(display, (half_w, half_h))
                     side = _make_debug_side_panel(
-                        last_grid, last_solve, last_prep.small_binary, (half_w, half_h)
+                        last_grid,
+                        last_solve,
+                        projector.last_occlusion_mask if occlusion_enabled else None,
+                        last_prep.small_binary,
+                        (half_w, half_h),
                     )
                     display = np.hstack([main_resized, side])
 
@@ -441,15 +503,21 @@ def main(argv: list[str] | None = None) -> int:
                     debug = not debug
                 elif key == ord("r"):
                     tracker.reset(reset_stats=True)
+                    projector.reset()
                     fps_counter.reset()
                     timer.reset()
-                    print("Tracker & timers reset -> SEARCH")
+                    print("Tracker, AR overlay cache & timers reset -> SEARCH")
                 elif key == ord("t"):
                     tracking_enabled = not tracking_enabled
                     tracker.reset(reset_stats=True)
+                    projector.reset()
                     fps_counter.reset()
                     timer.reset()
                     print(f"T4 Tracking {'ENABLED' if tracking_enabled else 'DISABLED (T3 per-frame)'}")
+                elif key == ord("o"):
+                    occlusion_enabled = not occlusion_enabled
+                    projector.enable_occlusion_mask = occlusion_enabled
+                    print(f"T5 Occlusion Mask {'ENABLED' if occlusion_enabled else 'DISABLED'}")
                 elif key == ord("s"):
                     snapshot_count += 1
                     out_path = snapshots_dir / f"snap_{session_id}_{snapshot_count:03d}.png"
@@ -461,7 +529,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"Processed {src.frame_count} frames | Median FPS (1s windows): {fps_counter.windowed_median_fps:.2f} | "
-        f"Avg timings (ms): { {k: round(v, 2) for k, v in timer.summary().items()} }"
+        f"Avg timings (ms): { {k: round(v, 2) for k, v in timer.summary().items()} } | "
+        f"Overlay canvas builds: {projector.canvas_rebuild_count}"
     )
     if tracking_enabled and tracker.stats.total_frames > 0:
         print(

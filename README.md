@@ -188,3 +188,27 @@ python experiments/t4_experiments.py --words words.txt --out-dir results/t4
 python -m ar_wordsearch --source http://<IP>:8080/video --words words.txt --debug
 python -m ar_wordsearch --source 0 --words words.txt --debug
 ```
+
+---
+
+## المرحلة T5 — AR Projection & Final Integration
+
+تكمل T5 التطبيق كمنظومة **Augmented Reality** متكاملة تعمل بأمر واحد (`ar_wordsearch/ar_overlay.py` + `ar_wordsearch/__main__.py`):
+- **طبقة التراكب المخزّنة (`Cached Overlay Layer`):** لوحة BGRA بحجم الشبكة المفرودة (`rows*cell_size × cols*cell_size`) تُرسم عليها خطوط الكلمات السميكة نصف الشفافة بنهايتين مستديرتين (`Rounded Caps`) وبألوان متمايزة ودمج `Porter-Duff` نظيف للتقاطعات، ولا يُعاد رسمها إلا عند تغيّر النتائج (`canvas_rebuild_count == 1` طوال التتبّع).
+- **الإسقاط المنظوري (`Inverse Homography Projection`):** نقل الـ Overlay إلى إطار الكاميرا الحي عبر `cv2.warpPerspective(H_inv)` مقصوراً على المربع المحيط بالشبكة (`ROI`) مع دعم كامل لخيار `--mirror` لكاميرات الويب المعكوسة وتنعيم الـ Pose عبر الزمن.
+- **حجب الخطوط عند اليد والقلم (`Occlusion Masking`):** قناع حجب كلاسيكي مقاوم للإضاءة والظلال يدمج فرق اللونية في فضاء `Lab` بعد موازنة بياض الورقة، وكشف لون البشرة المطبّع في `YCrCb`، وانخفاض اللمعان المصحوب بكسر البنية المحلية (`Local NCC`) للقلم الداكن؛ فتتوقف الخطوط الملوّنة عند حافة اليد أو القلم ولا تُرسم فوقهما.
+- **قياس دقة الإسقاط (`Corner Reprojection Error`):** دالتا `compute_corner_reprojection_error` و`compute_roundtrip_reprojection_error` للقياس الكمي لخطأ إعادة الإسقاط عند زوايا الشبكة الأربع، مع شريط حالة مباشر (`Status Bar`) ومفاتيح `[d]` للـ Debug و`[r]` للـ Reset و`[t]` لتبديل التتبّع و`[o]` لتبديل قناع الحجب.
+
+### أوامر التشغيل والتقييم النهائي (T1–T5)
+```bash
+# 1) تشغيل التطبيق المتكامل بأمر واحد
+python -m ar_wordsearch --source 0 --words words.txt
+python -m ar_wordsearch --source 0 --words words.txt --mirror          # لكاميرات الويب المعكوسة
+python -m ar_wordsearch --source http://<IP>:8080/video --words words.txt --debug
+
+# 2) تشغيل جميع اختبارات الوحدة (50 اختباراً: T1 + T2 + T3 + T4 + T5)
+python -m unittest discover -s tests -v
+
+# 3) تشغيل تجارب T5 (Reprojection Error، قناع الحجب باليد/القلم، أقصى زاوية إمالة 3D)
+python experiments/t5_experiments.py --words words.txt --out-dir results/t5
+```
