@@ -4,45 +4,61 @@
 ![OpenCV](https://img.shields.io/badge/OpenCV-Classical%20CV-5C3EE8?logo=opencv&logoColor=white)
 ![NumPy](https://img.shields.io/badge/NumPy-Vectorized-013243?logo=numpy&logoColor=white)
 ![Tests](https://img.shields.io/badge/Unit%20Tests-50%2F50%20Passing-2EA44F)
-![FPS](https://img.shields.io/badge/Live%20Speed-30%20FPS%20Median-brightgreen)
+![Live Speed](https://img.shields.io/badge/Live%20Speed-29.5--30.0%20FPS-brightgreen)
+![Notebook](https://img.shields.io/badge/Documentation-Jupyter%20Notebook-F37626?logo=jupyter&logoColor=white)
 
 A real-time **Augmented Reality (AR) Word Search Solver** built strictly with **Classical Computer Vision** (`Python`, `OpenCV`, and `NumPy` only — **zero** Machine Learning, Deep Learning, or external OCR engines).
 
-Point a webcam or mobile IP camera at any printed English Word Search puzzle (`8×8` to `16×16`) along with a target word list. The system detects and rectifies the grid, reads all letters, solves the puzzle in all 8 directions, tracks the sheet smoothly in real time, and projects semi-transparent colored highlights directly onto the live video—automatically stopping the lines at occluding hands or pens.
+Point a webcam or mobile IP camera at any printed English Word Search puzzle (`8×8` to `16×16`) along with a target word list. The system detects and rectifies the grid, reads all letters across multiple fonts, solves the puzzle in all 8 directions, tracks the sheet smoothly in real time, and projects semi-transparent colored highlights directly onto the live video—automatically stopping the lines at occluding hands or pens.
 
 ---
 
-## Key Features
+## Table of Contents
+
+- [Key Features (`T1` – `T5`)](#key-features-t1--t5)
+- [System Architecture](#system-architecture)
+- [Installation](#installation)
+- [Usage & CLI Commands](#usage--cli-commands)
+- [CLI Options & Live Keyboard Controls](#cli-options--live-keyboard-controls)
+- [Interactive Documentation Notebook](#interactive-documentation-notebook)
+- [Experimental Results Summary (`T1` – `T5`)](#experimental-results-summary-t1--t5)
+- [Running Tests & Benchmarks](#running-tests--benchmarks)
+- [Project Structure](#project-structure)
+- [License & Academic Integrity](#license--academic-integrity)
+
+---
+
+## Key Features (`T1` – `T5`)
 
 - **100% Classical Computer Vision:** No neural networks, no SVM/KNN classifiers, no Tesseract/EasyOCR.
-- **Dual-Resolution Real-Time Pipeline (`T1`):** Captures `1280×720` frames (webcam, mobile IP stream, video file, or image folder), runs fast detection/tracking on a `640×360` downscaled view, and reads letters at full resolution.
-- **Unknown Grid Size & Perspective Rectification (`T2`):** Detects convex quadrilateral grid frames (rejecting outer paper borders and non-grid scenes), orders corners consistently via `atan2` with sub-pixel refinement, infers unknown `rows × cols` using ink `Projection Profiles`, and constructs an 8-neighbor `GridMap`.
-- **Multi-Font Letter Reader & Tolerant Search (`T3`):** Extracts glyphs via `Connected Components`, matches against **7 synthetic font templates** using Normalized Cross-Correlation (`NCC`) enhanced with topological **hole count** and **aspect ratio**, resolves 4-way orientation by word-search yield, and supports exact + low-confidence **tolerant search** (with zero false positives).
-- **5-State Tracker & Robustness (`T4`):** Transitions explicitly across `SEARCH → LOCK → READ → TRACK ↔ LOST → SEARCH`. Uses **Pyramidal Lucas-Kanade Optical Flow + Forward-Backward filtering + RANSAC Homography**, an illumination-invariant **Motion Blur Gate**, 3-frame **Temporal Letter Voting**, **Adaptive EMA Anti-Jitter**, and instant **ORB + RANSAC** re-acquisition.
-- **Cached AR Projection & Occlusion Masking (`T5`):** Renders rounded semi-transparent highlights once onto a cached `BGRA` canvas, projects them via `Inverse Homography` (`ROI`-restricted `cv2.blendLinear`), supports `--mirror`, and masks out occluding hands/pens using illumination-robust `Lab` chroma + paper-normalized `YCrCb` skin + local `NCC` cues.
+- **Dual-Resolution Real-Time Pipeline (`T1`):** Threaded `1280×720` video capture (webcam, mobile IP stream, video file, or image folder), `640×360` downscaled detection/tracking, `GaussianBlur (5×5)` noise suppression (preserving `98.92%` of inner letter holes), `Adaptive Gaussian Thresholding (21×21, C=10)` for shadow immunity, and `Laplacian Variance` sharpness scoring.
+- **Unknown Grid Size & Perspective Rectification (`T2`):** Detects convex quadrilateral grid frames (rejecting outer paper borders and empty desks with `0%` false positives), orders corners deterministically via `atan2` with sub-pixel refinement, warps to a `640×640` rectified canvas, infers unknown `rows × cols` dynamically via ink `Projection Profiles`, and constructs an 8-neighbor `GridMap`.
+- **Multi-Font Letter Reader & Tolerant Search (`T3`):** Extracts glyphs via cell-level `Otsu` + `Connected Components`, matches against **7 synthetic system font templates** generated in-memory via `PIL` using Normalized Cross-Correlation (`TM_CCOEFF_NORMED`) enhanced with topological **hole count** and **aspect ratio**, resolves 4-way sheet orientation (`0°, 90°, 180°, 270°`), and solves in all **8 directions** with exact + low-confidence **1-mismatch tolerant search** (`0%` false positives).
+- **5-State Real-Time Tracker & Robustness (`T4`):** Transitions explicitly across `SEARCH → LOCK → READ → TRACK ↔ LOST → SEARCH`. Uses **Pyramidal Lucas-Kanade Optical Flow** (`140` interior points) + Forward-Backward filtering + **RANSAC Homography**, an illumination-invariant **Motion Blur Gate** (`Laplacian >= 72`), 3-frame **Temporal Letter Voting**, **Adaptive EMA Anti-Jitter**, and single-frame **ORB + RANSAC** re-acquisition.
+- **Cached AR Projection & Occlusion Masking (`T5`):** Renders rounded semi-transparent highlights once onto a cached `BGRA` rectified canvas (`1` rebuild per lock), projects them onto live frames via `Inverse Homography (H⁻¹)` (`ROI`-restricted `cv2.blendLinear`), supports `--mirror`, and masks out occluding hands/pens using `Lab` chroma + `BGR` paper-normalized cues while remaining immune to shadows (`0.0%` false occlusion).
 
 ---
 
 ## System Architecture
 
 ```text
-VideoSource (1280x720)
+VideoSource (1280x720 — Webcam / IP Webcam / Video / Image Folder)
    │
-   ├──► Preprocessing (640x360 small_gray + Gaussian 5x5 + Adaptive Threshold)
+   ├──► T1 Preprocessing (640x360 small_gray + Gaussian 5x5 + Adaptive Threshold + Laplacian)
    │
    ▼
-WordSearchTracker (5-State Machine)
-   ├── [SEARCH] ──► T2 Grid Detector (Quad + atan2 + Projection Profile)
-   ├── [LOCK]   ──► Stability Check + Illumination-Invariant Blur Gate
-   ├── [READ]   ──► T3 LetterReader (7 Fonts NCC + Holes/AR) + 3-Frame Voting + 8-Dir Search
-   ├── [TRACK]  ──► Pyramidal LK Optical Flow + FB Filter + RANSAC Homography + Adaptive EMA
-   └── [LOST]   ──► Fast ORB + RANSAC Re-Acquisition (no re-reading) ──► fallback SEARCH
+WordSearchTracker (T4: 5-State Finite State Machine)
+   ├── [SEARCH] ──► T2 Grid Detector (Morphology + Quad + atan2 + Homography + Ink Profiles)
+   ├── [LOCK]   ──► Stability Check + Illumination-Invariant Blur Gate (Laplacian >= 72)
+   ├── [READ]   ──► T3 LetterReader (7 Fonts NCC + Holes/AR) + 3-Frame Voting + 8-Dir Solver
+   ├── [TRACK]  ──► Pyramidal LK Optical Flow (140 pts) + RANSAC Homography + Adaptive EMA
+   └── [LOST]   ──► Instant ORB + RANSAC Re-Acquisition (no re-reading) ──► fallback SEARCH
    │
    ▼
 AROverlayProjector (T5)
-   ├── Cached BGRA Canvas (rebuilt only when results change)
+   ├── Cached BGRA Highlight Canvas (rebuilt only on result change)
    ├── Classical CV Occlusion Mask (stops lines at hand/pen, ignores shadows)
-   └── Inverse Homography Projection + Live Status Bar & HUD
+   └── Inverse Homography Projection (H^-1) + Live Status Bar & Debug HUD
 ```
 
 ---
@@ -55,39 +71,102 @@ AROverlayProjector (T5)
    cd AR-WordSearch-Solver
    ```
 
-2. **Install dependencies:**
+2. **(Optional) Create and activate a virtual environment:**
+   ```bash
+   # Windows (PowerShell)
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
+
+   # Linux / macOS
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+
+3. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
-   *(Requires `opencv-python`, `numpy`, and `matplotlib` for experiment plots.)*
+   *(Core runtime requires `opencv-python`, `numpy`, and `Pillow` for in-memory font template rendering; `matplotlib` and `pandas` are used for experiment plots and the documentation notebook.)*
 
 ---
 
-## Quick Start
+## Usage & CLI Commands
 
-### Run on Laptop Webcam
-```bash
-python -m ar_wordsearch --source 0 --words words.txt
-```
+### 1. Live Camera Modes
 
-### Run on Mobile IP Camera (e.g., IP Webcam)
-```bash
-python -m ar_wordsearch --source http://<PHONE_IP>:8080/video --words words.txt
-```
+- **Default laptop webcam (`source 0`):**
+  ```bash
+  python -m ar_wordsearch --source 0 --words words.txt
+  ```
 
-### Run with Debug Overlay or Mirrored Webcam
-```bash
-python -m ar_wordsearch --source 0 --words words.txt --debug --mirror
-```
+- **Mobile IP Camera (e.g., Android *IP Webcam* app over Wi-Fi):**
+  ```bash
+  python -m ar_wordsearch --source http://<PHONE_IP>:8080/video --words words.txt
+  ```
 
-### Run on a Video File or Image Folder
-```bash
-python -m ar_wordsearch --source snapshots --words words.txt --loop
-```
+- **Mirrored webcam (horizontal flip for front-facing cameras):**
+  ```bash
+  python -m ar_wordsearch --source 0 --words words.txt --mirror
+  ```
+
+### 2. Debug & Occlusion Visualization Modes
+
+- **Full Debug HUD (side-by-side rectified grid, letter confidences, LK tracking points & red occlusion mask):**
+  ```bash
+  python -m ar_wordsearch --source http://<PHONE_IP>:8080/video --words words.txt --debug
+  ```
+
+- **Testing an alternate puzzle sheet (`11×11` Nature puzzle, rotated `90°`):**
+  ```bash
+  python -m ar_wordsearch --source http://<PHONE_IP>:8080/video --words words_nature.txt --debug
+  ```
+
+- **Disable T5 occlusion masking at launch (or press `o` live to compare ON vs. OFF):**
+  ```bash
+  python -m ar_wordsearch --source http://<PHONE_IP>:8080/video --words words.txt --debug --no-occlusion
+  ```
+
+### 3. Ablation & Baseline Comparison Modes
+
+- **Baseline mode without T4 tracking (runs full T2+T3 detection every frame — or press `t` live):**
+  ```bash
+  python -m ar_wordsearch --source 0 --words words.txt --no-tracking
+  ```
+
+- **Strict exact-match word search only (disable 1-mismatch tolerant fallback):**
+  ```bash
+  python -m ar_wordsearch --source 0 --words words.txt --no-tolerant
+  ```
+
+- **Single-frame read without temporal voting (default is `--vote-frames 3`):**
+  ```bash
+  python -m ar_wordsearch --source 0 --words words.txt --vote-frames 1
+  ```
+
+### 4. Offline Evaluation (Image Folder, Single Image, or Video File)
+
+- **Loop through the `14` real camera evaluation snapshots:**
+  ```bash
+  python -m ar_wordsearch --source snapshots --words words.txt --loop --debug
+  ```
+
+- **Run on a single image or recorded video file:**
+  ```bash
+  python -m ar_wordsearch --source snapshots/01_ref_straight.png --words words.txt --debug
+  python -m ar_wordsearch --source path/to/video.mp4 --words words.txt --loop
+  ```
+
+### 5. T1 Preprocessing Live Demo
+
+- **Inspect live FPS, dual-resolution preprocessing, and Adaptive Thresholding output:**
+  ```bash
+  python experiments/t1_live_demo.py --source 0
+  python experiments/t1_live_demo.py --source http://<PHONE_IP>:8080/video
+  ```
 
 ---
 
-## CLI Options & Interactive Controls
+## CLI Options & Live Keyboard Controls
 
 ### Command-Line Arguments
 
@@ -105,54 +184,77 @@ python -m ar_wordsearch --source snapshots --words words.txt --loop
 | `--vote-frames` | `3` | Number of sharp frames for temporal letter voting in `READ` |
 | `--loop` | `False` | Continuously loop video file or image folder |
 
-### Live Keyboard Shortcuts
+### Interactive Keyboard Shortcuts (Live Window)
 
 | Key | Action |
 | :---: | :--- |
-| `q` or `Esc` | Quit application and print runtime statistics |
+| `q` or `Esc` | Quit application and print runtime latency & FPS summary |
 | `Space` or `p` | Pause / Resume live feed |
 | `s` | Save current frame snapshot to `snapshots/` |
 | `d` | Toggle Debug Mode ON / OFF |
 | `r` | Reset tracker back to `SEARCH` (e.g., when switching puzzle sheets) |
-| `t` | Toggle T4 Tracking ON / OFF (live FPS & robustness comparison vs. T3) |
+| `t` | Toggle T4 Tracking ON / OFF (live speedup & stability comparison vs. T3) |
 | `o` | Toggle T5 Occlusion Mask ON / OFF (live comparison on hand/pen) |
 
 ---
 
-## Experimental Results Summary (T1 – T5)
+## Interactive Documentation Notebook
 
-| Metric | Target Requirement | Achieved Result |
-| :--- | :---: | :---: |
-| **Live Median Speed (1280×720)** | $\ge 15\text{ FPS}$ | **`30.0 FPS`** (`track_step: 3.1–4.5 ms`, `ar_project: 7.5 ms`) |
-| **Full-Detection Ratio (T4)** | $\le 20\%$ of frames | **`2.0%`** (100-frame motion benchmark) / **`0.5%`** (steady live) |
-| **Adaptive Anti-Jitter (RMS)** | Reduce corner jitter | **`0.362 px`** (`-80.5%` reduction vs. raw `1.853 px`) |
-| **Overlay Canvas Rebuilds (T5)** | Only on result change | **`1` rebuild** across 100 tracked frames |
-| **Corner Reprojection Error (T5)** | Measure accuracy | **`1.38 px`** mean (`p95 = 2.88 px`) during continuous motion |
-| **Hand Occlusion Masking (T5)** | Stop lines at hand | **`100.0%` Recall**, **`89.3%` IoU** (`0.0%` false-occ on shadows/low-light) |
-| **Partial Occlusion Tracking (T4)** | Survive $\ge 25\%$ occlusion | **`15/15` frames** in `TRACK` at `25%` & `35%` (`0` extra full detects) |
-| **Full Occlusion Re-Acquisition** | Recover without re-reading | **`1 frame` (`20.9 ms`)** via `ORB + RANSAC` (`0` re-reads) |
-| **Min Readable Cell Size** | Measure distance limit | **`18.5 px`** (`8/8` words found, `99%` letter accuracy) |
-| **Max 3D Tilt Angle** | Measure perspective limit | **`65°`** (`8/8` words found, `1.34 px` corner error) |
-| **False Positive Word Rate** | `0%` on absent words | **`0%`** (`ROBOT` consistently rejected across all puzzles) |
+A complete, self-contained **Jupyter Notebook** documenting the architecture, algorithms, step-by-step methodology, quantitative tables, charts, live verification captures, and executable evaluation cells across all 5 stages (`T1` – `T5`) is included in the repository:
+
+- **Notebook:** [`AR_WordSearch_Project_Notebook_v2.ipynb`](AR_WordSearch_Project_Notebook_v2.ipynb)
+
+Open it directly on GitHub, in **VS Code**, or via **JupyterLab**:
+```bash
+jupyter lab AR_WordSearch_Project_Notebook_v2.ipynb
+```
+
+---
+
+## Experimental Results Summary (`T1` – `T5`)
+
+| Stage | Metric | Target Requirement | Verified Achieved Result |
+| :---: | :--- | :---: | :--- |
+| **`T1`** | **Live Median Speed (`1280×720`)** | $\ge 15	ext{ FPS}$ | **`29.5 – 30.0 FPS`** (`preprocess: 3.76 ms` / `265.8 FPS`) |
+| **`T1`** | **Shadow Thresholding (`Adaptive` vs `Otsu`)** | Resist uneven lighting | **`IoU = 0.8638`** vs `Otsu 0.1105` (**`7.8×`** higher); **`98.92%`** hole preservation (`Gaussian 5×5`) |
+| **`T2`** | **Grid Detection & Dimension Estimation** | Unknown `R × C`, `0%` empty FP | **`15 / 15` (`100%`)** grids (`10×10`, `12×12`), empty desk rejected in **`4.03 ms`** |
+| **`T3`** | **Character Recognition & False Positives** | High accuracy + `0` FP | **`99.83%`** `Top-1` / **`100%`** `Top-3` (11 clean grids), **`0 / 14`** FP on absent word `ROBOT` |
+| **`T4`** | **Tracking Speedup & Full-Detect Share** | Full detect $\le 20\%$ | **`2.0%`** (`2/100` frames), **`13.95×`** speedup (`7.16 ms` / `139.6 FPS` vs `99.96 ms`) |
+| **`T4`** | **Adaptive EMA Anti-Jitter (RMS)** | Suppress hand shake | **`-80.4%`** reduction (`1.855 px` $
+ightarrow$ **`0.363 px`**, max jump `0.841 px`) |
+| **`T4`** | **Partial & Full Occlusion Survival** | Survive $\ge 25\%$ & recover | **`15/15`** frames at `25%` & `35%` occlusion; **`1 frame` (`35.76 ms`)** `ORB` recovery (`0` re-reads) |
+| **`T4`** | **Minimum Readable Cell Size** | Distance limit | **`18.5 × 18.5 px`** (`0.33×` scale, `99.0%` acc, `8/8` words found) |
+| **`T5`** | **Reprojection Error & E2E Latency** | Sub-pixel alignment + caching | Mean **`1.065 px`** (median **`0.971 px`**, `p95 = 2.12 px`), **`14.85 ms`** E2E (`67.35 FPS`), **`1`** canvas rebuild |
+| **`T5`** | **Occlusion Masking & Shadow Immunity** | Stop lines at hand/pen | Hand **`100.0%` Recall / `89.32%` IoU**, Pen **`94.14%` Recall**, **`0.0%`** false-occ on shadows/dim light |
+| **`T5`** | **Maximum Reliable 3D Tilt Angle** | Perspective limit | **`65°`** (`100%` letter accuracy, `8/8` words found, `1.34 px` corner error) |
 
 ---
 
 ## Running Tests & Benchmarks
 
-### Run All 50 Unit Tests (`T1` – `T5`)
+### 1. Run All 50 Unit Tests (`T1` – `T5`)
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-### Reproduce Experiment Reports & Charts
+### 2. Run All Stage Benchmarks & Regenerate Charts (`results/t1` – `results/t5`)
 ```bash
+# T1: Filters, Adaptive vs Otsu thresholding, Motion Blur & Live FPS
 python experiments/t1_experiments.py
+
+# T2: Grid detection, corner ordering & Projection Profiles across 16 images
 python experiments/t2_experiments.py
+
+# T3: Multi-font NCC recognition (1,441 cells), confusion matrix & 8-dir solver
 python experiments/t3_experiments.py
+
+# T4: Speedup, Adaptive EMA anti-jitter, Blur Gate, Occlusion & Min Cell Size
 python experiments/t4_experiments.py --words words.txt --out-dir results/t4
+
+# T5: Reprojection error, Canvas Caching, Occlusion Masking & 3D Tilt Sweep
 python experiments/t5_experiments.py --words words.txt --out-dir results/t5
 ```
-*(Generated JSON/CSV tables and PNG charts are saved inside `results/`.)*
+*(All generated JSON/CSV tables and PNG evaluation charts are saved inside `results/`.)*
 
 ---
 
@@ -162,25 +264,28 @@ python experiments/t5_experiments.py --words words.txt --out-dir results/t5
 ar_wordsearch_project/
 ├── ar_wordsearch/
 │   ├── __init__.py
-│   ├── __main__.py          # CLI entry point, live loop, HUD & keyboard controls
-│   ├── video_source.py      # T1: Unified camera / IP stream / video / folder reader
-│   ├── preprocessing.py     # T1: Dual-resolution, blur/noise filters, adaptive threshold
-│   ├── timer.py             # T1: Windowed median FPS counter & per-stage profiler
-│   ├── readability.py       # T1: Readability & blur metrics
-│   ├── grid_detector.py     # T2: Quad detection, atan2 ordering, Projection Profile
-│   ├── grid_map.py          # T2: Cell centers (H_inv) & 8-neighbor map
-│   ├── letter_reader.py     # T3: Connected Components + 7-font NCC + Holes/AR + Top-3
-│   ├── word_search.py       # T3: 4-orientation solver, 8-dir exact & tolerant search
-│   ├── tracker.py           # T4: 5-state machine, LK Optical Flow, Blur Gate, Voting, ORB
-│   └── ar_overlay.py        # T5: Cached BGRA canvas, H_inv projection, Occlusion Mask
-├── experiments/             # Quantitative evaluation & plotting scripts (t1–t5)
-├── tests/                   # 50 unit tests covering T1–T5
-├── snapshots/               # 14 real camera evaluation snapshots
-├── Examples/                # Reference puzzles & solutions
-├── words.txt                # Target word list (9 words, including 1 absent word)
-├── requirements.txt         # Python dependencies
-├── AI_LOG.md                # AI assistance documentation
-└── README.md                # Project documentation
+│   ├── __main__.py                         # CLI entry point, live loop, HUD & keyboard controls
+│   ├── video_source.py                     # T1: Unified camera / IP stream / video / folder reader
+│   ├── preprocessing.py                    # T1: Dual-resolution, blur/noise filters, adaptive threshold
+│   ├── timer.py                            # T1: Windowed median FPS counter & per-stage profiler
+│   ├── readability.py                      # T1: Readability & blur metrics
+│   ├── grid_detector.py                    # T2: Quad detection, atan2 ordering, Projection Profile
+│   ├── grid_map.py                         # T2: Cell centers (H_inv) & 8-neighbor map
+│   ├── letter_reader.py                    # T3: Connected Components + 7-font NCC + Holes/AR + Top-3
+│   ├── word_search.py                      # T3: 4-orientation solver, 8-dir exact & tolerant search
+│   ├── tracker.py                          # T4: 5-state machine, LK Optical Flow, Blur Gate, Voting, ORB
+│   └── ar_overlay.py                       # T5: Cached BGRA canvas, H_inv projection, Occlusion Mask
+├── experiments/                            # Quantitative evaluation & live demo scripts (t1–t5)
+├── tests/                                  # 50 unit tests covering T1–T5
+├── results/                                # Saved CSV/JSON benchmark logs & PNG evaluation charts
+├── snapshots/                              # Real camera evaluation snapshots (14 scenes)
+├── Examples/                               # Reference puzzles & ground-truth solutions
+├── AR_WordSearch_Project_Notebook_v2.ipynb # Complete interactive documentation notebook (T1–T5)
+├── words.txt                               # Primary puzzle word list (9 words, incl. absent ROBOT)
+├── words_nature.txt                        # Alternate 11×11 Nature puzzle word list
+├── requirements.txt                        # Python dependencies
+├── AI_LOG.md                               # AI assistance documentation
+└── README.md                               # Project documentation
 ```
 
 ---
