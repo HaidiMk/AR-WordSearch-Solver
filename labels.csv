@@ -13,4 +13,5 @@ image,case,rotation_deg,distance,lighting,occlusion,motion,checked,notes
 09_motion_blur_real.png,11 camera motion blur,0,medium,normal,none,yes,estimated,حركة حقيقية للكاميرا - ضبابية قوية
 02_rotated_diagonal_cropped.png,02b bent cropped (extra),30,medium,normal,none,no,estimated,إضافية - ورقة مجعّدة وخارج الإطار جزئياً
 10_no_grid_empty_desk.png,12 empty table negative,none,none,normal,none,no,estimated,حالة سلبية - لا توجد ورقة
+11_occlusion_object.png,10b occlusion object (extra),0,medium,normal,object,no,estimated,إضافية - جسم ملون يغطي جزء من الشبكة (~30%)
 
