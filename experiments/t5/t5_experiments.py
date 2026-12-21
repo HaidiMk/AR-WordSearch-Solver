@@ -35,7 +35,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -487,7 +487,7 @@ def _plot_reproj_and_tilt(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate Task T5 (AR Projection, Occlusion & Max Tilt).")
-    parser.add_argument("--words", default="words.txt", help="Path to target words file.")
+    parser.add_argument("--words", default="text_files/words.txt", help="Path to target words file.")
     parser.add_argument("--out-dir", default="results/t5", help="Output directory for CSV/JSON/PNGs.")
     args = parser.parse_args()
 
@@ -496,10 +496,10 @@ def main() -> int:
 
     words = _load_words(PROJECT_ROOT / args.words if not Path(args.words).exists() else Path(args.words))
     reader = LetterReader(use_secondary_features=True)
-    snapshots_dir = PROJECT_ROOT / "snapshots"
+    snapshots_dir = PROJECT_ROOT / "data" / "snapshots"
     ref_path = snapshots_dir / "01_ref_straight.png"
     if not ref_path.exists():
-        ref_path = PROJECT_ROOT / "Examples" / "example_1.png"
+        ref_path = PROJECT_ROOT / "data" / "Examples" / "example_1.png"
     base_frame = fit_frame(cv2.imread(str(ref_path)), 1280, 720)
 
     print(f"=== Running Task T5 Experiments on {ref_path.name} (1280x720) ===")

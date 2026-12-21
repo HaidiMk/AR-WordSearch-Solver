@@ -22,8 +22,12 @@ EXP_DIR = Path(__file__).resolve().parent.parent / "experiments"
 
 
 def _load_experiment(name: str):
-    if str(EXP_DIR) not in sys.path:
-        sys.path.insert(0, str(EXP_DIR))
+    task = name.split("_")[0]
+    for candidate in (f"experiments.{task}.{name}", f"experiments.{name}", name):
+        try:
+            return importlib.import_module(candidate)
+        except ModuleNotFoundError:
+            continue
     return importlib.import_module(name)
 
 

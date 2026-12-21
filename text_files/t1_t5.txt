@@ -1,5 +1,4 @@
-                           AR Word Search Solver  
-
+AR Word Search Solver
 
 
 ================================================================================
@@ -10,25 +9,24 @@
 python -m unittest tests/test_t1.py tests/test_t1_completion.py -v
 
 2. تجربة الفلاتر (Gaussian/Median/Bilateral) + التعتيب (Otsu/Adaptive) + Motion Blur:
-python experiments/t1_experiments.py --image snapshots/01_ref_straight.png --snapshots snapshots --out-dir results/t1
+python experiments/t1/t1_experiments.py --image data/snapshots/01_ref_straight.png --snapshots data/snapshots --out-dir results/t1
 
 3. تجربة قابلية قراءة الحروف والحفاظ على ثقوبها (480 تقييماً):
-python experiments/t1_readability.py --out-dir results/t1
+python experiments/t1/t1_readability.py --out-dir results/t1
 
 4. قياس السرعة الوسيطة الحية (Median FPS >= 15 بدقة 1280x720):
    - على بث كاميرا الموبايل:
-python experiments/t1_performance.py --source http://10.89.162.30:8080/video --frames 200 --tag phone_ipcam --out-dir results/t1
+python experiments/t1/t1_performance.py --source http://10.89.162.30:8080/video --frames 200 --tag phone_ipcam --out-dir results/t1
    - أو على كاميرا اللابتوب:
-python experiments/t1_performance.py --source 0 --frames 200 --tag laptop_webcam --out-dir results/t1
+python experiments/t1/t1_performance.py --source 0 --frames 200 --tag laptop_webcam --out-dir results/t1
 
 5. النوافذ التفاعلية الحية (اختياري للمعاينة — المفاتيح: [n] الضجيج، [s] الظل، [Space] التالي، [q] خروج):
-python experiments/t1_live_demo.py --demo filters --source snapshots
-python experiments/t1_live_demo.py --demo threshold --source snapshots
-python experiments/t1_live_demo.py --demo motion_blur --source snapshots
+python experiments/t1/t1_live_demo.py --demo filters --source data/snapshots
+python experiments/t1/t1_live_demo.py --demo threshold --source data/snapshots
+python experiments/t1/t1_live_demo.py --demo motion_blur --source data/snapshots
 
-
-
-
+6. التجارب الحية للمرحلة T1 على جميع اللقطات الحقيقية (15 لقطة):
+python -m experiments.t1.t1_real_experiments
 
 
 ================================================================================
@@ -39,11 +37,7 @@ python experiments/t1_live_demo.py --demo motion_blur --source snapshots
 python -m unittest tests/test_t2.py -v
 
 2. تجارب كشف الشبكة وعدّ الصفوف والأعمدة على اللقطات الحقيقية والأمثلة:
-python experiments/t2_experiments.py --sources snapshots Examples --out-dir results/t2
-
-
-
-
+python experiments/t2/t2_experiments.py --sources data/snapshots data/Examples --out-dir results/t2
 
 
 ================================================================================
@@ -54,11 +48,7 @@ python experiments/t2_experiments.py --sources snapshots Examples --out-dir resu
 python -m unittest tests/test_t3.py -v
 
 2. تجارب دقة قراءة الحروف وإيجاد الكلمات ومصفوفة الالتباس:
-python experiments/t3_experiments.py --words words.txt --out-dir results/t3
-
-
-
-
+python experiments/t3/t3_experiments.py --words text_files/words.txt --out-dir results/t3
 
 
 ================================================================================
@@ -69,11 +59,10 @@ python experiments/t3_experiments.py --words words.txt --out-dir results/t3
 python -m unittest tests/test_t4.py -v
 
 2. تجارب التتبع (Lucas-Kanade + RANSAC) والصمود أمام التغطية وصغر الخلايا:
-python experiments/t4_experiments.py --words words.txt --out-dir results/t4
+python experiments/t4/t4_experiments.py --words text_files/words.txt --out-dir results/t4
 
-
-
-
+3. تقييم التتبع الحي على الفيديو الحقيقي (400 إطار):
+python -m experiments.t4.t4_real_experiments --video data/videos/real_tracking.mp4 --words text_files/words.txt
 
 
 ================================================================================
@@ -84,37 +73,58 @@ python experiments/t4_experiments.py --words words.txt --out-dir results/t4
 python -m unittest tests/test_t5.py -v
 
 2. تجارب دقة الإسقاط المنظوري (H_inv) وقناع حجب اليد والزاوية الثلاثية:
-python experiments/t5_experiments.py --words words.txt --out-dir results/t5
+python experiments/t5/t5_experiments.py --words text_files/words.txt --out-dir results/t5
+
+3. التجارب الحية للإسقاط الكامل (E2E) وقناع الحجب على الفيديو واللقطات الحقيقية:
+python -m experiments.t5.t5_real_experiments --video data/videos/real_tracking.mp4 --words text_files/words.txt
 
 
+================================================================================
+[B2] البونص: الكلمات ذات المسار الحر والمنعطف (Wasla Style — Trie + Backtracking)
+================================================================================
 
+1. اختبارات الوحدة الآلية للبونص B2 (3 اختبارات — الانعطاف، المسارات المتعددة، واختبار 16x16):
+python -m unittest discover -s b2 -v
 
+2. التشغيل الحي للبونص B2 على بث كاميرا الموبايل المباشر:
+python -m b2 --source http://10.89.162.30:8080/video --words text_files/words_b2.txt
+
+3. التشغيل الحي للبونص B2 على كاميرا اللابتوب أو مجلد اللقطات:
+python -m b2 --source 0 --words text_files/words_b2.txt
+python -m b2 --source data/snapshots --words text_files/words_b2.txt
+
+   (ملاحظة: يمكن أيضاً استخدام text_files/words.txt مع B2)
 
 
 ================================================================================
 [ALL] التحقق الشامل والتشغيل الحي النهائي المتكامل
 ================================================================================
 
-1. تشغيل جميع اختبارات الوحدة للمشروع كاملاً (50/50 اختباراً):
+1. تشغيل جميع اختبارات الوحدة للمشروع كاملاً (50 اختباراً + 3 اختبارات للبونص = 53 اختباراً):
 python -m unittest discover -s tests -v
+python -m unittest discover -s b2 -v
 
 2. تشغيل التطبيق المتكامل على بث كاميرا الموبايل المباشر:
-python -m ar_wordsearch --source http://10.89.162.30:8080/video --words words.txt
+python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words.txt
 
 3. تشغيل التطبيق المتكامل مع وضع التشخيص (عرض الشبكة المفرودة، الحروف، وقناع الحجب):
-python -m ar_wordsearch --source http://10.89.162.30:8080/video --words words.txt --debug
+python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words.txt --debug
 
 4. تشغيل التطبيق على كاميرا اللابتوب أو مجلد اللقطات:
-python -m ar_wordsearch --source 0 --words words.txt --debug
-python -m ar_wordsearch --source snapshots/ --words words.txt --debug --loop
+python -m ar_wordsearch --source 0 --words text_files/words.txt --debug
+python -m ar_wordsearch --source data/snapshots/ --words text_files/words.txt --debug --loop
+
+5. تجربة رقعة 8x8 الإضافية (15 كلمة):
+python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words_8x8.txt
 
 --------------------------------------------------------------------------------
 اختصارات لوحة المفاتيح داخل نافذة التشغيل الحي:
-    [s]     حفظ لقطة شاشة (1280x720)
+  [s]     حفظ لقطة شاشة (1280x720)
   [d]     إظهار / إخفاء نوافذ التشخيص (Debug View)
   [t]     التبديل بين التتبع السريع T4 [TRACK] وإعادة الكشف كل إطار T3 [NO-TRACK]
   [o]     تشغيل / إيقاف قناع حجب اليد والقلم T5 (Occlusion Mask)
   [r]     إعادة ضبط المتتبع والعودة إلى البحث (SEARCH) عند تبديل الورقة
+  [n]     التنقل بين المسارات البديلة في وضع البونص B2 (Wasla)
   [Space] إيقاف مؤقت / استئناف العرض
   [q]     إغلاق التطبيق بأمان وطباعة ملخص الأداء
 ================================================================================

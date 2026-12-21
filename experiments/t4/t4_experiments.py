@@ -33,7 +33,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -527,7 +527,7 @@ def _plot_charts(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate Task T4 (Tracking & Robustness).")
-    parser.add_argument("--words", default="words.txt", help="Path to target words file.")
+    parser.add_argument("--words", default="text_files/words.txt", help="Path to target words file.")
     parser.add_argument("--out-dir", default="results/t4", help="Output folder for CSV/JSON/PNGs.")
     args = parser.parse_args()
 
@@ -537,11 +537,11 @@ def main() -> int:
     words = _load_words(PROJECT_ROOT / args.words if not Path(args.words).exists() else Path(args.words))
     reader = LetterReader(use_secondary_features=True)
 
-    ref_path = PROJECT_ROOT / "snapshots" / "01_ref_straight.png"
+    ref_path = PROJECT_ROOT / "data" / "snapshots" / "01_ref_straight.png"
     if not ref_path.exists():
-        ref_path = PROJECT_ROOT / "Examples" / "example_1.png"
+        ref_path = PROJECT_ROOT / "data" / "Examples" / "example_1.png"
     base_frame = fit_frame(cv2.imread(str(ref_path)), 1280, 720)
-    blur_real_path = PROJECT_ROOT / "snapshots" / "09_motion_blur_real.png"
+    blur_real_path = PROJECT_ROOT / "data" / "snapshots" / "09_motion_blur_real.png"
 
     print(f"=== Running Task T4 Experiments on {ref_path.name} (1280x720) ===")
     exp1_summary, exp1_rows = run_exp1_speedup_and_tracking(base_frame, words, reader, n_frames=100)

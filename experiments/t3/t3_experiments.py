@@ -30,7 +30,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -226,7 +226,7 @@ def _save_solution_visual(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate Task T3 (Letter Recognition & Word Search).")
-    parser.add_argument("--words", default="words.txt", help="Path to target words file.")
+    parser.add_argument("--words", default="text_files/words.txt", help="Path to target words file.")
     parser.add_argument("--out-dir", default="results/t3", help="Output folder for CSV/JSON/PNGs.")
     args = parser.parse_args()
 
@@ -239,10 +239,10 @@ def main() -> int:
     reader_enh = LetterReader(use_secondary_features=True)
 
     eval_items: List[Tuple[Path, List[str]]] = [
-        (PROJECT_ROOT / "Examples" / "example_1.png", EX1_GT),
-        (PROJECT_ROOT / "Examples" / "example_2.jpg", EX2_GT),
+        (PROJECT_ROOT / "data" / "Examples" / "example_1.png", EX1_GT),
+        (PROJECT_ROOT / "data" / "Examples" / "example_2.jpg", EX2_GT),
     ]
-    snap_dir = PROJECT_ROOT / "snapshots"
+    snap_dir = PROJECT_ROOT / "data" / "snapshots"
     if snap_dir.exists():
         for p in sorted(snap_dir.iterdir()):
             if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS:
