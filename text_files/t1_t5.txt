@@ -15,9 +15,9 @@ python experiments/t1/t1_experiments.py --image data/snapshots/01_ref_straight.p
 python experiments/t1/t1_readability.py --out-dir results/t1
 
 4. قياس السرعة الوسيطة الحية (Median FPS >= 15 بدقة 1280x720):
-   - على بث كاميرا الموبايل:
+- على بث كاميرا الموبايل:
 python experiments/t1/t1_performance.py --source http://10.89.162.30:8080/video --frames 200 --tag phone_ipcam --out-dir results/t1
-   - أو على كاميرا اللابتوب:
+- أو على كاميرا اللابتوب:
 python experiments/t1/t1_performance.py --source 0 --frames 200 --tag laptop_webcam --out-dir results/t1
 
 5. النوافذ التفاعلية الحية (اختياري للمعاينة — المفاتيح: [n] الضجيج، [s] الظل، [Space] التالي، [q] خروج):
@@ -86,14 +86,17 @@ python -m experiments.t5.t5_real_experiments --video data/videos/real_tracking.m
 1. اختبارات الوحدة الآلية للبونص B2 (3 اختبارات — الانعطاف، المسارات المتعددة، واختبار 16x16):
 python -m unittest discover -s b2 -v
 
-2. التشغيل الحي للبونص B2 على بث كاميرا الموبايل المباشر:
+2. تجارب البونص B2 على الرقع الحقيقية (example_1, example_2, example_8x8) ومثال الانعطاف (9x9) وحفظ النتائج والصور المحلولة في results/b2:
+python -m experiments.b2.b2_experiments
+
+3. التشغيل الحي للبونص B2 على بث كاميرا الموبايل المباشر:
 python -m b2 --source http://10.89.162.30:8080/video --words text_files/words_b2.txt
 
-3. التشغيل الحي للبونص B2 على كاميرا اللابتوب أو مجلد اللقطات:
+4. التشغيل الحي للبونص B2 على كاميرا اللابتوب أو مجلد اللقطات:
 python -m b2 --source 0 --words text_files/words_b2.txt
 python -m b2 --source data/snapshots --words text_files/words_b2.txt
 
-   (ملاحظة: يمكن أيضاً استخدام text_files/words.txt مع B2)
+   (ملاحظة: يمكن أيضاً استخدام text_files/words.txt أو text_files/words_8x8.txt مع B2)
 
 
 ================================================================================
@@ -104,17 +107,25 @@ python -m b2 --source data/snapshots --words text_files/words_b2.txt
 python -m unittest discover -s tests -v
 python -m unittest discover -s b2 -v
 
-2. تشغيل التطبيق المتكامل على بث كاميرا الموبايل المباشر:
+2. تشغيل جميع التجارب وتوليد التقارير والصور في مجلد results/ (T1 إلى T5 + B2):
+python -m experiments.t1.t1_real_experiments
+python experiments/t2/t2_experiments.py --sources data/snapshots data/Examples --out-dir results/t2
+python experiments/t3/t3_experiments.py --words text_files/words.txt --out-dir results/t3
+python experiments/t4/t4_experiments.py --words text_files/words.txt --out-dir results/t4
+python experiments/t5/t5_experiments.py --words text_files/words.txt --out-dir results/t5
+python -m experiments.b2.b2_experiments
+
+3. تشغيل التطبيق المتكامل على بث كاميرا الموبايل المباشر:
 python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words.txt
 
-3. تشغيل التطبيق المتكامل مع وضع التشخيص (عرض الشبكة المفرودة، الحروف، وقناع الحجب):
+4. تشغيل التطبيق المتكامل مع وضع التشخيص (عرض الشبكة المفرودة، الحروف، وقناع الحجب):
 python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words.txt --debug
 
-4. تشغيل التطبيق على كاميرا اللابتوب أو مجلد اللقطات:
+5. تشغيل التطبيق على كاميرا اللابتوب أو مجلد اللقطات:
 python -m ar_wordsearch --source 0 --words text_files/words.txt --debug
 python -m ar_wordsearch --source data/snapshots/ --words text_files/words.txt --debug --loop
 
-5. تجربة رقعة 8x8 الإضافية (15 كلمة):
+6. تجربة رقعة 8x8 الإضافية (15 كلمة):
 python -m ar_wordsearch --source http://10.89.162.30:8080/video --words text_files/words_8x8.txt
 
 --------------------------------------------------------------------------------
