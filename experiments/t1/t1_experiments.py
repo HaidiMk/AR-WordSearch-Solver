@@ -1,20 +1,3 @@
-"""T1 quantitative & visual experiments (with charts + HTML report).
-
-Runs the experiments required by Task T1:
-1. Denoising filters: Gaussian vs Median vs Bilateral on Gaussian and Salt & Pepper noise
-   (PSNR, runtime per frame, zoomed crops).
-2. Thresholding: Otsu (global) vs Adaptive Gaussian (local) under synthetic uneven light,
-   and on real shadowed snapshots (if --snapshots is given).
-3. Synthetic motion blur sweep (PSNR, Laplacian sharpness).
-
-Every sentence in the HTML report is generated from the measured numbers, so the text
-always matches the data.
-
-Usage:
-    python experiments/t1_experiments.py --image path/to/example_2.jpg --out-dir results
-    python experiments/t1_experiments.py --image path/to/example_2.jpg --snapshots snapshots
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -52,13 +35,11 @@ from ar_wordsearch.preprocessing import (
     to_grayscale,
 )
 
-# Filter chosen for the live loop (decided from the measurements below).
 LIVE_FILTER = "Gaussian (5x5)"
-TARGET_SIZE = (1280, 720)  # (width, height) required by the project
+TARGET_SIZE = (1280, 720)  
 
 
 def benchmark_fn(fn, image: np.ndarray, repeats: int = 10):
-    """Run fn(image) several times and return (output, median_time_ms)."""
     times = []
     out = None
     for _ in range(repeats):
@@ -86,7 +67,6 @@ def foreground_pct(binary: np.ndarray) -> float:
     return float((binary > 0).mean()) * 100.0
 
 
-# ---------------------------------------------------------------- 1. Filters
 
 def run_filter_experiments(gray: np.ndarray, out_dir: Path) -> List[Dict]:
     noisy_gauss = add_gaussian_noise(gray, sigma=20.0, seed=42)
@@ -166,13 +146,9 @@ def run_filter_experiments(gray: np.ndarray, out_dir: Path) -> List[Dict]:
     return rows
 
 
-# ---------------------------------------------------------------- 2. Thresholding
 
 def render_synthetic_sheet(width: int = 1280, height: int = 720, seed: int = 0):
-    """Render a word-search-like sheet with a KNOWN ink mask (ground truth).
 
-    Returns (gray_image, ink_mask) where ink_mask is 255 on every drawn stroke.
-    """
     rng = np.random.default_rng(seed)
     gray = np.full((height, width), 235, dtype=np.uint8)
     ink = np.zeros((height, width), dtype=np.uint8)
@@ -183,7 +159,6 @@ def render_synthetic_sheet(width: int = 1280, height: int = 720, seed: int = 0):
         val = 15 if img is gray else 255
         cv2.rectangle(img, (x0, y0), (x1, y1), val, 5)
 
-    # 12x12 grid of random capital letters
     letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     n = 12
     cell_w = (x1 - x0) / n
@@ -201,11 +176,7 @@ def render_synthetic_sheet(width: int = 1280, height: int = 720, seed: int = 0):
 
 
 def run_threshold_experiments(out_dir: Path) -> List[Dict]:
-    """Synthetic sheet with a known ground-truth ink mask, placed under uneven light.
 
-    Both methods are scored against the SAME ground truth (not against each other),
-    so the comparison is fair. FG% is also reported to show over-detection.
-    """
     clean, gt = render_synthetic_sheet()
     uneven = add_uneven_illumination(clean, min_factor=0.32, max_factor=1.05)
     gt_bin = gt > 0
@@ -252,7 +223,6 @@ def run_threshold_experiments(out_dir: Path) -> List[Dict]:
 
 
 def run_threshold_real(snapshot_dir: Path, out_dir: Path, max_images: int = 50) -> List[Dict]:
-    """Real photos (no synthetic shadow, no ground truth): foreground share per method."""
     paths = sorted(p for p in snapshot_dir.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"})[:max_images]
     rows: List[Dict] = []
     for p in paths:
@@ -276,7 +246,6 @@ def run_threshold_real(snapshot_dir: Path, out_dir: Path, max_images: int = 50) 
     return rows
 
 
-# ---------------------------------------------------------------- 3. Motion blur
 
 def run_motion_blur_experiments(gray: np.ndarray, out_dir: Path) -> List[Dict]:
     kernels = [0, 5, 9, 15, 21]
@@ -327,7 +296,6 @@ def run_motion_blur_experiments(gray: np.ndarray, out_dir: Path) -> List[Dict]:
     return rows
 
 
-# ---------------------------------------------------------------- Report
 
 def _findings(filter_rows: List[Dict], thresh_rows: List[Dict], blur_rows: List[Dict]) -> Dict[str, str]:
     """Build every sentence of the report from the measured numbers."""

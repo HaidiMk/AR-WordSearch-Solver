@@ -1,21 +1,3 @@
-"""T1 real-time performance test: Median FPS >= 15 at 1280x720.
-
-Works with a webcam, an IP-camera URL, a video file or an image folder. The loop is
-headless (no imshow / waitKey) so display latency is NOT part of the measurement, and
-capture time is reported separately from processing time.
-
-Usage:
-    python experiments/t1_performance.py --source 0 --frames 300                 # webcam
-    python experiments/t1_performance.py --source http://192.168.x.x:8080/video  # IP camera
-    python experiments/t1_performance.py --source clip.mp4 --frames 300 --loop   # video file
-    python experiments/t1_performance.py --source snapshots --frames 300 --loop  # image folder
-
-Outputs (in --out-dir, default results/):
-    t1_performance.json            full record of the latest run (+ history of all runs)
-    t1_performance.csv             one summary row appended per run
-    t1_performance_frames_<tag>.csv  per-frame timings of this run
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -132,7 +114,6 @@ def main() -> int:
         },
     }
 
-    # per-frame CSV
     with (out / f"t1_performance_frames_{tag}.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["frame", "capture_ms", "process_ms", "total_ms", "interval_s", "fps"])
@@ -141,7 +122,6 @@ def main() -> int:
                         round(r.capture_ms + r.process_ms, 3), round(r.interval_s, 5),
                         round(1.0 / r.interval_s, 2)])
 
-    # summary CSV (append)
     csv_path = out / "t1_performance.csv"
     row = {"run_id": tag, "timestamp": record["timestamp"], "source_type": info["source_type"],
            "source": info["source"], "resolution": f"{args.width}x{args.height}",
@@ -160,7 +140,6 @@ def main() -> int:
             w.writeheader()
         w.writerow(row)
 
-    # JSON (latest + history)
     json_path = out / "t1_performance.json"
     history = []
     if json_path.exists():

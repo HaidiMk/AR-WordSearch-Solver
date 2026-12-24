@@ -1,14 +1,3 @@
-"""B2 Wasla Launcher — Runs your exact `ar_wordsearch` app with B2 plugged in.
-
-ZERO duplicated code from T1–T5 and ZERO changes to `ar_wordsearch/`!
-Simply injects B2's `wasla_search_words`, `wasla_solve_best_orientation`, `WaslaProjector`,
-and key `[n]` (cycle alternative paths) directly into `ar_wordsearch.__main__.main()`.
-
-Usage:
-    python -m b2 --source 0 --words words.txt --debug
-    python -m b2 --source http://192.168.137.33:8080/video --words words.txt --debug
-"""
-
 from __future__ import annotations
 
 import sys
@@ -30,13 +19,11 @@ from .wasla import make_wasla_projector_class, wasla_search_words, wasla_solve_b
 def main() -> int:
     WaslaProjector = make_wasla_projector_class()
 
-    # 1. Plug B2 Trie+Backtracking & Polyline Projector into your existing core modules
     core_tracker.search_words = wasla_search_words
     core_tracker.solve_best_orientation = wasla_solve_best_orientation
     core_main.solve_best_orientation = wasla_solve_best_orientation
     core_main.AROverlayProjector = WaslaProjector
 
-    # 2. Show multi-path counts (e.g. CAMERA 1/2) on your existing bottom status bar
     _orig_status_bar = core_main.draw_word_status_bar
 
     def _wasla_status_bar(frame, words, solve_result):
@@ -55,7 +42,6 @@ def main() -> int:
 
     core_main.draw_word_status_bar = _wasla_status_bar
 
-    # 3. Intercept key [n] to cycle alternative paths without copying the main loop
     _orig_wait_key = cv2.waitKey
 
     def _wasla_wait_key(delay: int = 0) -> int:

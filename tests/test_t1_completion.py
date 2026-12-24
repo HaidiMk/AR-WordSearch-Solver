@@ -1,5 +1,3 @@
-"""Tests for the T1 completion work: performance, readability, snapshot metadata, pipeline."""
-
 from __future__ import annotations
 
 import csv
@@ -33,27 +31,25 @@ def _load_experiment(name: str):
 
 class TestPerf(unittest.TestCase):
     def test_median_fps_uses_median_not_mean(self) -> None:
-        # intervals: 9 frames at 10 ms (100 fps) + 1 stall of 1 s (1 fps)
         intervals = [0.01] * 9 + [1.0]
         self.assertAlmostEqual(median_fps(intervals), 100.0, places=6)
         mean_fps = len(intervals) / sum(intervals)
-        self.assertLess(mean_fps, 20.0)          # the mean is dominated by the stall
+        self.assertLess(mean_fps, 20.0)         
         self.assertGreater(median_fps(intervals), 90.0)
 
     def test_windowed_median_is_robust_to_bursty_cameras(self) -> None:
-        # 25 fps camera delivering in bursts: 4 frames instantly (1 ms apart), then a 0.16 s wait
-        burst = ([0.001] * 3 + [0.157]) * 20            # 80 frames, ~12.5 s
+        burst = ([0.001] * 3 + [0.157]) * 20           
         per_frame = median_fps(burst)
         win = median_windowed_fps(burst)
-        self.assertGreater(per_frame, 500)              # absurd for a 25 fps camera
-        self.assertAlmostEqual(win, 25.0, delta=3.0)    # windowed matches real throughput
-        self.assertEqual(windowed_fps([0.5]), [])       # partial window dropped
+        self.assertGreater(per_frame, 500)           
+        self.assertAlmostEqual(win, 25.0, delta=3.0)    
+        self.assertEqual(windowed_fps([0.5]), [])       
         self.assertEqual(windowed_fps([0.25] * 9), [4.0, 4.0])
 
     def test_fps_counter_windowed_property(self) -> None:
         import ar_wordsearch.timer as tm
         c = FPSCounter()
-        times = [i * 0.1 for i in range(41)]            # 10 fps for 4 s
+        times = [i * 0.1 for i in range(41)]          
         it = iter(times)
         orig = tm.time.perf_counter
         tm.time.perf_counter = lambda: next(it)
@@ -66,7 +62,7 @@ class TestPerf(unittest.TestCase):
 
     def test_median_fps_matches_fps_counter_definition(self) -> None:
         c = FPSCounter()
-        t = [0.0, 0.1, 0.2, 0.4, 0.5]            # intervals .1 .1 .2 .1 -> fps 10 10 5 10
+        t = [0.0, 0.1, 0.2, 0.4, 0.5]          
         import ar_wordsearch.timer as tm
         orig = tm.time.perf_counter
         it = iter(t)
@@ -85,7 +81,7 @@ class TestPerf(unittest.TestCase):
             now += 0.05
             rec.add(capture_ms=30.0, process_ms=5.0, now=now)
         s = rec.summary()
-        self.assertEqual(s["frames_measured"], 10)           # 13 - 3 warm-up
+        self.assertEqual(s["frames_measured"], 10)          
         self.assertEqual(s["capture_ms_median"], 30.0)
         self.assertEqual(s["process_ms_median"], 5.0)
         self.assertEqual(s["total_ms_median"], 35.0)
@@ -101,7 +97,7 @@ class TestPerf(unittest.TestCase):
         self.assertEqual(v["live_camera_verified"], "YES")
         v = verdict(15.0, "video_file")
         self.assertEqual(v["result_on_this_source"], "PASS")
-        self.assertEqual(v["live_camera_verified"], "NO")        # a file never verifies the live camera
+        self.assertEqual(v["live_camera_verified"], "NO")        
         self.assertIn("UNVERIFIED", v["scope"])
 
     def test_performance_script_writes_csv_and_json(self) -> None:
@@ -204,9 +200,9 @@ class TestPreprocessConsistency(unittest.TestCase):
         frame = rng.integers(0, 255, (720, 1280, 3), dtype=np.uint8)
         original = frame.copy()
         p = preprocess_frame(frame, max_width=640)
-        self.assertTrue(np.array_equal(p.full_bgr, original))              # full-res frame kept
-        self.assertEqual(p.full_gray.shape, (720, 1280))                    # full-res gray for letter reading
-        self.assertEqual(p.small_gray.shape, (360, 640))                    # downscaled for detection
+        self.assertTrue(np.array_equal(p.full_bgr, original))              
+        self.assertEqual(p.full_gray.shape, (720, 1280))                    
+        self.assertEqual(p.small_gray.shape, (360, 640))                    
         self.assertAlmostEqual(p.small_gray.shape[1] * p.scale_x, 1280, delta=1)
         self.assertAlmostEqual(p.small_gray.shape[0] * p.scale_y, 720, delta=1)
         self.assertTrue(set(np.unique(p.small_binary).tolist()) <= {0, 255})

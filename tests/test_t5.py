@@ -1,5 +1,3 @@
-"""Unit tests for Task T5 (Cached AR Overlay, Inverse Homography Projection, Occlusion Masking, Mirror & Integration)."""
-
 from __future__ import annotations
 
 import tempfile
@@ -50,31 +48,26 @@ class TestT5ARProjection(unittest.TestCase):
             (gres.rows * gres.cell_size, gres.cols * gres.cell_size, 4),
         )
 
-        # Projecting 10 more times with the same results must NOT rebuild the canvas
         for _ in range(10):
             _, st_n = projector.project(frame, gres, sres, prep=prep)
             self.assertFalse(st_n.canvas_rebuilt)
             self.assertEqual(st_n.canvas_rebuild_count, 1)
 
-        # Changing the word list / results MUST trigger exactly one rebuild
         sres_sub = solve_best_orientation(gres, ["CAMERA", "PIXEL"], self.reader)
         _, st_new = projector.project(frame, gres, sres_sub, prep=prep)
         self.assertTrue(st_new.canvas_rebuilt)
         self.assertEqual(st_new.canvas_rebuild_count, 2)
 
     def test_inverse_homography_projection_and_reprojection_error_on_tilted_board(self) -> None:
-        # Render rotated & slightly scaled board
         frame, _, _ = _render_puzzle_frame(SAMPLE_GRID, dx=25.0, dy=-15.0, angle_deg=24.0, scale=0.92)
         prep = preprocess_frame(frame, max_width=640)
         gres = detect_grid(prep)
         self.assertIsNotNone(gres)
         assert gres is not None
 
-        # Round-trip reprojection error at the 4 corners must be tiny (< 1e-3 px)
         rt_err = compute_roundtrip_reprojection_error(gres.H, gres.H_inv, gres.corners)
         self.assertLess(rt_err, 1e-3)
 
-        # Projected inner corners must match H_inv transform with zero discrepancy
         dst_w = np.array(
             [[0, 0], [gres.cols * gres.cell_size, 0], [gres.cols * gres.cell_size, gres.rows * gres.cell_size], [0, gres.rows * gres.cell_size]],
             dtype=np.float32,
@@ -86,12 +79,10 @@ class TestT5ARProjection(unittest.TestCase):
         self.assertLess(mean_err, 1e-3)
         self.assertEqual(per_c.shape, (4,))
 
-        # Projected overlay must visibly colorize word cells in the live frame
         sres = solve_best_orientation(gres, SAMPLE_WORDS, self.reader)
         projector = AROverlayProjector(enable_occlusion_mask=False)
         vis, _ = projector.project(frame, gres, sres, prep=prep)
 
-        # Check center of word "CAMERA" (row 0, cols 0..5) changed color from neutral white/black paper
         cam = next(m for m in sres.matches if m.word == "CAMERA")
         self.assertTrue(cam.found)
         r0, c0 = cam.orig_cells[2]
@@ -100,7 +91,6 @@ class TestT5ARProjection(unittest.TestCase):
         self.assertGreater(diff, 25.0)
 
     def test_occlusion_mask_stops_lines_over_hand_and_pen_but_ignores_shadow(self) -> None:
-        # 1) Lock & read clean board via T4 tracker
         tracker = WordSearchTracker(
             words=SAMPLE_WORDS,
             reader=self.reader,
@@ -113,13 +103,11 @@ class TestT5ARProjection(unittest.TestCase):
         assert step.grid_result is not None and step.solve_result is not None
 
         projector = AROverlayProjector(enable_occlusion_mask=True)
-        # First projection caches the clean reference board
         _, st_clean = projector.project(
             clean_frame, step.grid_result, step.solve_result, prep=preprocess_frame(clean_frame, max_width=640)
         )
         self.assertLess(st_clean.occluded_fraction, 0.01)
 
-        # 2) Add a realistic skin-colored hand covering right side of the grid (over word cells!)
         hand_frame = clean_frame.copy()
         x0, y0 = gt_corners[0]
         x1, y1 = gt_corners[2]
@@ -133,7 +121,6 @@ class TestT5ARProjection(unittest.TestCase):
         step_hand = tracker.update(prep_hand)
         self.assertEqual(step_hand.state, TrackingState.TRACK)
 
-        # Project WITH occlusion mask OFF vs ON
         projector.enable_occlusion_mask = False
         vis_no_occ, _ = projector.project(hand_frame, step_hand.grid_result, step_hand.solve_result, prep=prep_hand)
         projector.enable_occlusion_mask = True
@@ -142,14 +129,12 @@ class TestT5ARProjection(unittest.TestCase):
         self.assertTrue(st_occ.occlusion_applied)
         self.assertGreater(st_occ.occluded_fraction, 0.10)
 
-        # Inside the hand interior, overlay tint should be strongly suppressed compared to no-occlusion mode!
         inner_hand = cv2.erode(hand_mask, np.ones((15, 15), dtype=np.uint8)) > 0
         tint_without = float(np.abs(vis_no_occ[inner_hand].astype(np.float32) - hand_frame[inner_hand].astype(np.float32)).mean())
         tint_with = float(np.abs(vis_with_occ[inner_hand].astype(np.float32) - hand_frame[inner_hand].astype(np.float32)).mean())
         self.assertGreater(tint_without, 5.0)
         self.assertLess(tint_with, tint_without * 0.15)
 
-        # 3) Uneven diagonal shadow (no hand) must NOT falsely mask the board!
         shadow_frame = np.stack(
             [add_uneven_illumination(clean_frame[:, :, c], 0.45, 1.0) for c in range(3)], axis=2
         )
@@ -158,7 +143,6 @@ class TestT5ARProjection(unittest.TestCase):
         self.assertLess(st_sh.occluded_fraction, 0.02)
 
     def test_mirror_option_corrects_mirrored_webcam_and_projects_cleanly(self) -> None:
-        # Simulate a mirrored webcam by horizontally flipping a normal puzzle image
         normal_frame, _, _ = _render_puzzle_frame(SAMPLE_GRID)
         mirrored_cam_frame = cv2.flip(normal_frame, 1)
 

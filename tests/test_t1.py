@@ -1,5 +1,3 @@
-"""Unit tests for Task T1 (VideoSource, Preprocessing, StageTimer, FPSCounter)."""
-
 from __future__ import annotations
 
 import tempfile
@@ -32,7 +30,6 @@ from ar_wordsearch.video_source import VideoSource, fit_frame
 
 class TestT1(unittest.TestCase):
     def setUp(self) -> None:
-        # Synthetic sharp grid-like test image (720x1280)
         self.img = np.full((720, 1280, 3), 240, dtype=np.uint8)
         cv2.rectangle(self.img, (340, 100), (940, 620), (15, 15, 15), 6)
         cv2.putText(
@@ -101,7 +98,6 @@ class TestT1(unittest.TestCase):
                 np.testing.assert_array_equal(f1, cv2.flip(self.img, 1))
 
     def test_frames_are_normalised_to_target_resolution(self) -> None:
-        # A 1920x1080 image (like our snapshots) must come out as 1280x720 (project target).
         big = cv2.resize(self.img, (1920, 1080))
         with tempfile.TemporaryDirectory() as tmp:
             cv2.imwrite(str(Path(tmp) / "big.png"), big)

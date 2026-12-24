@@ -1,17 +1,3 @@
-"""T1: effect of Gaussian / Median / Bilateral filters on letter READABILITY.
-
-Reference images are deterministic synthetic sheets of KNOWN printed capital letters
-(rendered with OpenCV). Ground truth = the clean sheet. For every combination of
-sheet style, grid size, noise and filter we report PSNR, processing time and the
-segmentation-based readability metrics defined in ar_wordsearch/readability.py.
-
-IMPORTANT LIMITATION: T3 (template matching) is not implemented, so NO letter is ever
-predicted here and NO recognition accuracy is claimed. The metrics only measure whether
-letters can still be isolated with their shape and holes preserved.
-
-    python experiments/t1_readability.py --out-dir results
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -49,7 +35,6 @@ from ar_wordsearch.readability import (
     stroke_and_contrast,
 )
 
-# Same filter settings as t1_experiments.py (no change of the live filter without evidence).
 FILTERS = {
     "None (noisy baseline)": lambda im: im,
     "Gaussian (5x5)": lambda im: apply_gaussian(im, ksize=5),

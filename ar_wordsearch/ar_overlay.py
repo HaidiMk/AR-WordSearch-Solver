@@ -1,19 +1,3 @@
-"""AR Overlay Layer, Inverse Homography Projection & Hand/Pen Occlusion Masking (Task T5).
-
-Implements strictly Classical Computer Vision (OpenCV + NumPy only):
-- Cached Overlay Layer (Canvas) in warped grid coordinates (rows * cell_size, cols * cell_size)
-  with thick, semi-transparent, distinct-colored strokes and rounded endcaps passing through
-  cell centers from first letter to last letter. Rebuilt ONLY when search results or grid
-  dimensions change (dirty-checked via deterministic cache key).
-- Inverse Homography Projection via cv2.warpPerspective(H_inv) restricted to the tight
-  grid ROI on the live camera frame (so strokes match perspective, tilt, and rotation at
-  real-time speed).
-- Classical CV Occlusion Handling (Hand / Fingers / Pen): combines white-balance-normalized
-  Lab chromaticity shift, paper-normalized YCrCb skin-tone detection, and local structural
-  NCC + luminance drop so colored word strokes stop cleanly at an occluding hand or pen
-  instead of drawing on top of it, while ignoring shadows and dim evening lighting.
-- Corner Reprojection Error utility for quantitative projection accuracy evaluation.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +14,6 @@ from .word_search import WORD_COLORS_BGR, PuzzleSolveResult
 
 @dataclass
 class ProjectionStats:
-    """Telemetry for a single AR projection step."""
 
     canvas_rebuilt: bool = False
     canvas_rebuild_count: int = 0
@@ -46,11 +29,7 @@ def compute_corner_reprojection_error(
     cell_size: int,
     target_inner_corners_full: np.ndarray,
 ) -> Tuple[float, np.ndarray]:
-    """Compute mean & per-corner Euclidean reprojection error (px) at the 4 grid corners.
 
-    Projects the 4 canonical warped grid corners through H_inv into full-resolution frame
-    coordinates and compares them against target_inner_corners_full (shape (4, 2)).
-    """
     w = float(cols * cell_size)
     h = float(rows * cell_size)
     src = np.array([[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], dtype=np.float32).reshape(-1, 1, 2)
@@ -65,7 +44,6 @@ def compute_roundtrip_reprojection_error(
     H_inv: np.ndarray,
     corners_full: np.ndarray,
 ) -> float:
-    """Measure forward-then-inverse homography round-trip error (px) at the 4 grid corners."""
     pts = np.asarray(corners_full, dtype=np.float32).reshape(-1, 1, 2)
     warped = cv2.perspectiveTransform(pts, H.astype(np.float64))
     back = cv2.perspectiveTransform(warped, H_inv.astype(np.float64)).reshape(4, 2)
@@ -73,7 +51,6 @@ def compute_roundtrip_reprojection_error(
 
 
 class _OcclusionReference:
-    """Precomputed canonical reference board statistics at compact resolution for fast masking."""
 
     def __init__(self, ref_warped_bgr: np.ndarray, mask_size: int = 128) -> None:
         self.mask_size = mask_size
@@ -104,7 +81,6 @@ class _OcclusionReference:
         warp_w: int,
         warp_h: int,
     ) -> np.ndarray:
-        """Return uint8 (mask_size, mask_size) occlusion mask (255 = occluded hand/pen, 0 = visible)."""
         ms = self.mask_size
         S = np.array(
             [
@@ -125,18 +101,15 @@ class _OcclusionReference:
         cur_b = cv2.GaussianBlur(cur_s, (5, 5), 0)
         cur_f = cur_b.astype(np.float32)
 
-        # Global paper white-balance alignment (makes cues invariant to dim/warm lighting shifts)
         cur_p75 = np.percentile(cur_f[::4, ::4].reshape(-1, 3), 75, axis=0)
         gain = np.clip(self.ref_p75 / np.maximum(cur_p75, 10.0), 0.35, 3.0)
         cur_wb = np.clip(cur_f * gain[None, None, :], 0, 255).astype(np.uint8)
 
-        # Cue 1: Illumination-invariant Lab chromaticity distance (catches hands, colored pens)
         cur_lab = cv2.cvtColor(cur_wb, cv2.COLOR_BGR2LAB).astype(np.float32)
         cur_L = cur_lab[:, :, 0]
         d_ab_sq = (cur_lab[:, :, 1] - self.ref_a) ** 2 + (cur_lab[:, :, 2] - self.ref_b) ** 2
         chroma_occ = d_ab_sq > (13.5 * 13.5)
 
-        # Cue 2: Paper-normalized YCrCb skin-tone detector (catches hands even with pale/warm skin)
         wb_neutral = np.clip(
             cur_f * (200.0 / np.maximum(cur_p75, 10.0))[None, None, :], 0, 255
         ).astype(np.uint8)
@@ -151,7 +124,6 @@ class _OcclusionReference:
             & ((Cr.astype(np.int16) - Cb.astype(np.int16)) >= 20)
         )
 
-        # Cue 3: Structure-destroying luminance drop (neutral black/gray pen; ignores smooth shadows!)
         k = self.k
         mu_c = cv2.boxFilter(cur_L, cv2.CV_32F, (k, k))
         var_c = np.maximum(0.0, cv2.boxFilter(cur_L * cur_L, cv2.CV_32F, (k, k)) - mu_c * mu_c)
@@ -165,7 +137,6 @@ class _OcclusionReference:
         cleaned = cv2.morphologyEx(raw, cv2.MORPH_OPEN, self.k_open)
         cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_CLOSE, self.k_close)
 
-        # Keep only coherent occluder regions (>= 0.7% of grid area) so 1-2px letter jitter never triggers
         min_area = int(ms * ms * 0.007)
         n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(cleaned, connectivity=8)
         if n_lbl <= 1:
@@ -182,7 +153,6 @@ class _OcclusionReference:
 
 
 class AROverlayProjector:
-    """Cached Warped-Space AR Overlay Layer + Inverse Homography Projection + Occlusion Masking."""
 
     def __init__(
         self,
@@ -194,17 +164,14 @@ class AROverlayProjector:
         self.enable_occlusion_mask = enable_occlusion_mask
         self.mask_size = mask_size
 
-        # Cached overlay layer in warped grid coordinates
         self._cache_key: Optional[Tuple] = None
         self._canvas_bgra: Optional[np.ndarray] = None  # (warp_h, warp_w, 4) uint8
         self.canvas_rebuild_count: int = 0
 
-        # Cached occlusion reference board
         self._occ_ref: Optional[_OcclusionReference] = None
         self._last_occ_mask_small: Optional[np.ndarray] = None
 
     def reset(self) -> None:
-        """Clear cached canvas & occlusion reference (e.g., on tracker reset / sheet swap)."""
         self._cache_key = None
         self._canvas_bgra = None
         self._occ_ref = None
@@ -212,12 +179,10 @@ class AROverlayProjector:
 
     @property
     def cached_canvas(self) -> Optional[np.ndarray]:
-        """Return the cached BGRA overlay canvas in warped grid coordinates."""
         return self._canvas_bgra
 
     @property
     def last_occlusion_mask(self) -> Optional[np.ndarray]:
-        """Return the most recent (mask_size, mask_size) occlusion mask (255 = occluded)."""
         return self._last_occ_mask_small
 
     @staticmethod
@@ -225,7 +190,6 @@ class AROverlayProjector:
         grid_result: GridDetectionResult,
         solve_result: PuzzleSolveResult,
     ) -> Tuple:
-        """Deterministic key identifying grid dims & solved word occurrences."""
         occ_sig: List[Tuple] = []
         for idx, m in enumerate(solve_result.matches):
             if not m.found or not m.orig_cells:
@@ -251,7 +215,6 @@ class AROverlayProjector:
         cell_size: int,
         solve_result: PuzzleSolveResult,
     ) -> np.ndarray:
-        """Render the semi-transparent rounded-cap word highlighters ONCE in warped grid space."""
         h, w = rows * cell_size, cols * cell_size
         color_layer = np.zeros((h, w, 3), dtype=np.float32)
         alpha_layer = np.zeros((h, w), dtype=np.float32)
@@ -279,14 +242,12 @@ class AROverlayProjector:
                     int(round((r1 + 0.5) * cell_size)),
                 )
 
-                # Rounded-cap thick stroke passing through cell centers from first to last letter
                 stroke = np.zeros((h, w), dtype=np.uint8)
                 cv2.line(stroke, p0, p1, 255, thickness, lineType=cv2.LINE_AA)
                 cv2.circle(stroke, p0, radius, 255, -1, lineType=cv2.LINE_AA)
                 cv2.circle(stroke, p1, radius, 255, -1, lineType=cv2.LINE_AA)
 
                 a_src = (stroke.astype(np.float32) * (base_a / 255.0))
-                # Porter-Duff "over" compositing so intersecting words blend cleanly
                 out_a = a_src + alpha_layer * (1.0 - a_src)
                 safe_a = np.maximum(out_a, 1e-6)
                 color_layer = (
@@ -296,7 +257,6 @@ class AROverlayProjector:
                 alpha_layer = out_a
 
                 if occ.match_type == "tolerant":
-                    # Crisp bright yellow center line marks "found with doubt"
                     t_mask = np.zeros((h, w), dtype=np.uint8)
                     cv2.line(
                         t_mask, p0, p1, 255, max(2, cell_size // 20), lineType=cv2.LINE_AA
@@ -315,7 +275,6 @@ class AROverlayProjector:
         grid_result: GridDetectionResult,
         solve_result: PuzzleSolveResult,
     ) -> bool:
-        """Build or reuse cached warped-space overlay canvas. Returns True iff rebuilt."""
         key = self._make_cache_key(grid_result, solve_result)
         if key == self._cache_key and self._canvas_bgra is not None:
             return False
@@ -327,7 +286,6 @@ class AROverlayProjector:
         return True
 
     def ensure_occlusion_reference(self, ref_warped_bgr: np.ndarray) -> None:
-        """Cache reference board stats once when a puzzle locks in (for occlusion masking)."""
         if ref_warped_bgr is None or ref_warped_bgr.size == 0:
             return
         if self._occ_ref is not None and self._occ_ref.ref_id == id(ref_warped_bgr):
@@ -341,7 +299,6 @@ class AROverlayProjector:
         solve_result: Optional[PuzzleSolveResult],
         prep: Optional[PreprocessedFrame] = None,
     ) -> Tuple[np.ndarray, ProjectionStats]:
-        """Project cached AR overlay onto live frame via H_inv, masking occluded hand/pen regions."""
         stats = ProjectionStats(canvas_rebuild_count=self.canvas_rebuild_count)
         if grid_result is None or solve_result is None or solve_result.found_count == 0:
             self._last_occ_mask_small = None
@@ -352,14 +309,12 @@ class AROverlayProjector:
         stats.canvas_rebuild_count = self.canvas_rebuild_count
         assert self._canvas_bgra is not None
 
-        # Update cached occlusion reference whenever grid_result holds a new clean warped board
         if self.enable_occlusion_mask and grid_result.warped_bgr.size > 0:
             self.ensure_occlusion_reference(grid_result.warped_bgr)
 
         fh, fw = frame_bgr.shape[:2]
         warp_h, warp_w = self._canvas_bgra.shape[:2]
 
-        # Compute tight bounding ROI of the grid in frame coordinates (avoids full-frame warp!)
         dst_warp = np.array(
             [[0.0, 0.0], [warp_w, 0.0], [warp_w, warp_h], [0.0, warp_h]],
             dtype=np.float32,
@@ -382,7 +337,6 @@ class AROverlayProjector:
         )
         H_roi = T @ grid_result.H_inv.astype(np.float64)
 
-        # Warp cached BGRA canvas from canonical grid space into camera ROI via H_inv!
         warped_bgra = cv2.warpPerspective(
             self._canvas_bgra,
             H_roi,
@@ -396,7 +350,6 @@ class AROverlayProjector:
         occ_mask_small: Optional[np.ndarray] = None
         if self.enable_occlusion_mask and self._occ_ref is not None:
             if prep is not None:
-                # Ultra-fast: warp from 640x360 small_bgr directly into 128x128 mask space
                 S_small = np.array(
                     [[prep.scale_x, 0.0, 0.0], [0.0, prep.scale_y, 0.0], [0.0, 0.0, 1.0]],
                     dtype=np.float64,
@@ -431,7 +384,6 @@ class AROverlayProjector:
                     borderMode=cv2.BORDER_CONSTANT,
                     borderValue=0,
                 )
-                # Suppress overlay alpha smoothly wherever hand/pen occludes the paper!
                 alpha_u8 = (
                     (alpha_u8.astype(np.uint16) * (255 - occ_roi).astype(np.uint16)) // 255
                 ).astype(np.uint8)
@@ -439,7 +391,6 @@ class AROverlayProjector:
         else:
             self._last_occ_mask_small = None
 
-        # Fast OpenCV C++ soft alpha compositing directly onto the live frame ROI
         vis = frame_bgr.copy()
         w_fg = alpha_u8.astype(np.float32) * (1.0 / 255.0)
         w_bg = 1.0 - w_fg

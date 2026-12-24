@@ -1,5 +1,3 @@
-"""Unit tests for Task T4 (5-State Machine, LK Tracking, Blur Gate, Voting, Occlusion, Jitter & Re-Acq)."""
-
 from __future__ import annotations
 
 import unittest
@@ -32,10 +30,7 @@ def _render_puzzle_frame(
     scale: float = 1.0,
     occlude_frac: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Render a 1280x720 frame with a known puzzle board transformed by (dx, dy, angle, scale).
 
-    Returns (frame_bgr, gt_grid_corners_full, affine_matrix_2x3).
-    """
     R, C = len(grid_rows), len(grid_rows[0])
     gw, gh = C * cell, R * cell
     desk = np.full((720, 1280, 3), (115, 138, 165), dtype=np.uint8)
@@ -184,7 +179,6 @@ class TestT4Tracker(unittest.TestCase):
         self.assertIn(TrackingState.TRACK, states_seen)
         self.assertEqual(states_seen[-1], TrackingState.TRACK)
 
-        # Core T4 requirement: full detection <= 20% of frames!
         self.assertLessEqual(tracker.stats.full_detect_ratio, 0.20)
         self.assertGreaterEqual(tracker.stats.track_frames, 40)
         self.assertLess(float(np.mean(tracking_errors)), 4.0)
@@ -208,7 +202,6 @@ class TestT4Tracker(unittest.TestCase):
         self.assertEqual(s2.state, TrackingState.READ)
         self.assertEqual(s2.read_progress, (1, 3))
 
-        # Directional motion blur must be caught by Sobel axis symmetry / Laplacian Blur Gate!
         s3 = tracker.update(preprocess_frame(blurred_frame, max_width=640))
         self.assertEqual(s3.state, TrackingState.READ)
         self.assertTrue(s3.blur_rejected)
@@ -289,14 +282,12 @@ class TestT4Tracker(unittest.TestCase):
 
 
     def test_low_light_dark_room_still_locks_reads_and_tracks(self) -> None:
-        """Dim evening lighting must NOT falsely trigger the Motion Blur Gate."""
         tracker = WordSearchTracker(
             words=SAMPLE_WORDS,
             reader=self.reader,
             config=TrackerConfig(lock_confirm_frames=2, read_vote_frames=2),
         )
         bright_frame, _, _ = _render_puzzle_frame(SAMPLE_GRID)
-        # Darken frame to 35% brightness (simulates dim indoor evening lighting, mean ~65)
         dark_frame = np.clip(bright_frame.astype(np.float32) * 0.35, 0, 255).astype(np.uint8)
 
         step = None

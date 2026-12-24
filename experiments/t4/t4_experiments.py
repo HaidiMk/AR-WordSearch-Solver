@@ -1,21 +1,3 @@
-"""Task T4 Quantitative & Visual Experiments (Tracking, Speedup, Jitter, Occlusion, Blur Gate & Min Cell Size).
-
-Evaluates all Task T4 requirements on real project snapshots (1280x720):
-1. Speedup & Full-Detect Ratio: T3 Per-Frame vs T4 5-State Tracker over a 100-frame
-   realistic pan/rotate/zoom video synthesized from real snapshot `01_ref_straight.png`
-   (verifies full_detect_ratio <= 20%, Median FPS speedup, and sub-pixel/low-px tracking error).
-2. Anti-Jitter Stability: Adaptive EMA Smoothing OFF vs ON under micro hand-shake + noise.
-3. Robustness Stress Tests:
-   - Motion Blur Gate (real `09_motion_blur_real.png` + synthetic directional blur).
-   - Temporal Voting (1-frame vs 3-frame consensus under heavy sensor noise sigma=28).
-   - Partial Occlusion (25% & 35% solid hand/pen cover during TRACK -> 0 full detects).
-   - Full Occlusion & Fast Re-Acquisition (TRACK -> LOST -> TRACK latency & ORB/T2 method, 0 re-reads).
-4. Minimum Readable Cell Size (px): distance/scale sweep from ~55 px down to ~14 px per cell.
-
-Usage:
-    python experiments/t4_experiments.py --words words.txt --out-dir results/t4
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -124,8 +106,6 @@ def run_exp1_speedup_and_tracking(
     reader: LetterReader,
     n_frames: int = 100,
 ) -> Tuple[Dict, List[Dict]]:
-    """Compare T3 per-frame pipeline vs T4 5-state tracker on a 100-frame motion sequence."""
-    # Pre-generate sequence so capture/synthesis overhead does not bias timings
     seq: List[Tuple[np.ndarray, np.ndarray]] = []
     for i in range(n_frames):
         if i < 8:
@@ -140,7 +120,6 @@ def run_exp1_speedup_and_tracking(
             dx, dy, ang, sc = 0.0, 0.0, 0.0, 1.0
         seq.append(_transform_frame(base_frame, dx=dx, dy=dy, angle_deg=ang, scale=sc))
 
-    # --- Baseline: T3 Per-Frame (run on first 20 frames to avoid slowness; extrapolate per-frame median) ---
     t3_times_ms: List[float] = []
     for i in range(min(20, n_frames)):
         f, _ = seq[i]
@@ -151,7 +130,6 @@ def run_exp1_speedup_and_tracking(
             solve_best_orientation(gres, words, reader, allow_tolerant=True)
         t3_times_ms.append((time.perf_counter() - t0) * 1000.0)
 
-    # --- T4 5-State Tracker (all n_frames) ---
     tracker = WordSearchTracker(
         words=words,
         reader=reader,
@@ -220,7 +198,6 @@ def run_exp1_speedup_and_tracking(
 
 
 def run_exp2_jitter(base_frame: np.ndarray, words: List[str], reader: LetterReader) -> Dict:
-    """Measure RMS & Max corner jitter under micro hand-shake + noise (Smoothing OFF vs ON)."""
     rng = np.random.default_rng(77)
     jitter_frames: List[np.ndarray] = []
     for k in range(30):
@@ -271,10 +248,8 @@ def run_exp3_robustness(
     words: List[str],
     reader: LetterReader,
 ) -> Dict:
-    """Test Motion Blur Gate, Temporal Voting, 25%/35% Partial Occlusion & Full Occlusion Re-Acq."""
     res: Dict = {}
 
-    # 3A) Motion Blur Gate on real 09_motion_blur_real.png + synthetic blur
     blur_results = {}
     if blur_real_path.exists():
         bf = fit_frame(cv2.imread(str(blur_real_path)), 1280, 720)
@@ -301,7 +276,6 @@ def run_exp3_robustness(
         }
     res["blur_gate"] = blur_results
 
-    # 3B) Temporal Voting (1-frame vs 3-frame) under heavy sensor noise (sigma=28)
     noisy_frames = [add_gaussian_noise(base_frame, sigma=28.0, seed=800 + k) for k in range(5)]
     vote_cmp = {}
     for v_n in (1, 3):
@@ -327,7 +301,6 @@ def run_exp3_robustness(
         }
     res["temporal_voting_noisy_sigma28"] = vote_cmp
 
-    # 3C) Partial Occlusion (25% & 35%) + Full Occlusion & Fast Re-Acquisition
     gres0 = detect_grid(preprocess_frame(base_frame, max_width=640))
     assert gres0 is not None
     x_min, y_min = gres0.corners.min(axis=0)
@@ -361,7 +334,6 @@ def run_exp3_robustness(
         }
     res["partial_occlusion"] = occ_stats
 
-    # 3D) Full Occlusion (5 blank frames) -> Re-Acquisition latency
     trk = WordSearchTracker(
         words=words,
         reader=reader,
@@ -396,7 +368,6 @@ def run_exp4_min_cell_size(
     words: List[str],
     reader: LetterReader,
 ) -> List[Dict]:
-    """Sweep camera zoom/distance to determine the minimum readable cell size (in camera px)."""
     gres0 = detect_grid(preprocess_frame(base_frame, max_width=640))
     assert gres0 is not None
     base_side = float(np.linalg.norm(gres0.corners[1] - gres0.corners[0]))
@@ -443,7 +414,6 @@ def _plot_charts(
     exp4_rows: List[Dict],
     out_dir: Path,
 ) -> None:
-    # Chart 1: Per-frame Latency + State timeline + T3 vs T4 Speedup
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.8), dpi=150)
     frames = [r["frame"] for r in exp1_rows]
     times = [r["time_ms"] for r in exp1_rows]
@@ -494,7 +464,6 @@ def _plot_charts(
     plt.savefig(out_dir / "t4_performance_and_states.png", dpi=150)
     plt.close(fig)
 
-    # Chart 2: Jitter reduction + Min Readable Cell Size
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.6), dpi=150)
     s_off = exp2_jitter["smoothing_off"]["series"]
     s_on = exp2_jitter["smoothing_on"]["series"]

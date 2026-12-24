@@ -1,23 +1,3 @@
-"""Task T5 Quantitative & Visual Experiments (AR Projection, Reprojection Error, Occlusion Masking & Max Tilt Angle).
-
-Evaluates all Task T5 requirements (plus T4/T5 perspective tilt limit) on real project snapshots (1280x720):
-1. Corner Reprojection Error & Overlay Caching:
-   - Homography round-trip reprojection error at grid corners across all real snapshots.
-   - End-to-end tracked AR projection corner reprojection error across a 100-frame motion sequence
-     (verifies canvas_rebuild_count == 1, full_detect <= 20%, and low-px corner alignment).
-2. Occlusion Masking (Hand / Pen vs Shadows / Dim Light):
-   - Quantitative Recall, IoU, and paper False-Positive rate on synthetic hand, dark pen,
-     real `06_occlusion_pen.png`, dim light, diagonal shadow, and real `04_partial_shadow.png`.
-   - Generates publication-ready visual comparison `t5_occlusion_comparison.png` showing
-     "Without Occlusion Mask" vs "With T5 Occlusion Mask (lines stop at hand)".
-3. Maximum Perspective Tilt Angle (3D Pitch Sweep 0 deg -> 65 deg):
-   - Simulates true 3D camera tilt via projective homography K @ R_x(theta) @ K^{-1}
-     to determine the maximum tilt angle at which grid detection, letter reading, and AR projection succeed.
-
-Usage:
-    python experiments/t5_experiments.py --words words.txt --out-dir results/t5
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -106,12 +86,7 @@ def _apply_3d_tilt(frame: np.ndarray, tilt_deg: float) -> Tuple[np.ndarray, np.n
     rad = np.deg2rad(tilt_deg)
     cos_t, sin_t = float(np.cos(rad)), float(np.sin(rad))
 
-    # Plane z=0 rotated around x-axis by tilt_deg, viewed from distance Z0 = f
-    # Using homography H = K @ [r1, r2, t] @ K_plane^{-1}
-    # For a centered planar board at distance Z0 = f:
-    # (u, v) -> X = (u - cx), Y = (v - cy), Z = 0
-    # After R_x(tilt): X' = X, Y' = Y*cos_t, Z' = f + Y*sin_t
-    # Projected: u' = cx + f * X' / Z', v' = cy + f * Y' / Z'
+   
     src_pts = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float32)
     dst_pts = []
     for u, v in src_pts:
@@ -138,8 +113,6 @@ def run_exp1_reprojection_and_e2e_speed(
     reader: LetterReader,
     n_frames: int = 100,
 ) -> Tuple[Dict, List[Dict]]:
-    """Measure static corner round-trip error + 100-frame tracked AR corner reprojection error & speed."""
-    # 1A) Static real snapshots round-trip corner error
     snap_errors: List[Dict] = []
     for p in sorted(snapshots_dir.iterdir()):
         if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS and "10_no_grid" not in p.name:
@@ -149,7 +122,6 @@ def run_exp1_reprojection_and_e2e_speed(
                 rt = compute_roundtrip_reprojection_error(gres.H, gres.H_inv, gres.corners)
                 snap_errors.append({"snapshot": p.name, "roundtrip_err_px": rt})
 
-    # 1B) 100-frame live motion sequence: full T1->T5 end-to-end
     h, w = base_frame.shape[:2]
     seq: List[Tuple[np.ndarray, np.ndarray]] = []
     for i in range(n_frames):
@@ -259,17 +231,14 @@ def run_exp2_occlusion_and_visual(
     reader: LetterReader,
     out_dir: Path,
 ) -> Dict:
-    """Evaluate hand/pen occlusion masking & save side-by-side comparison figure."""
     prep0 = preprocess_frame(base_frame, max_width=640)
     gres0 = detect_grid(prep0)
     assert gres0 is not None
     sres0 = solve_best_orientation(gres0, words, reader)
 
-    # Lock clean reference in projector
     projector = AROverlayProjector(alpha=0.45, enable_occlusion_mask=True, mask_size=128)
     _, _ = projector.project(base_frame, gres0, sres0, prep=prep0)
 
-    # 1) Realistic synthetic hand (palm + 4 fingers reaching across right half of the puzzle!)
     x0, y0 = gres0.corners[0]
     x1, y1 = gres0.corners[2]
     gw, gh = x1 - x0, y1 - y0
@@ -296,7 +265,6 @@ def run_exp2_occlusion_and_visual(
 
     prep_hand = preprocess_frame(hand_frame, max_width=640)
 
-    # Render WITHOUT occlusion mask vs WITH occlusion mask
     projector.enable_occlusion_mask = False
     vis_no_occ, _ = projector.project(hand_frame, gres0, sres0, prep=prep_hand)
     projector.enable_occlusion_mask = True
@@ -304,7 +272,6 @@ def run_exp2_occlusion_and_visual(
     occ_mask_hand = projector.last_occlusion_mask
     assert occ_mask_hand is not None
 
-    # Compute hand Recall / IoU / paper-FP in warped mask space
     ms = occ_mask_hand.shape[0]
     ww, wh = gres0.cols * gres0.cell_size, gres0.rows * gres0.cell_size
     S = np.array([[ms / float(ww), 0, 0], [0, ms / float(wh), 0], [0, 0, 1]], dtype=np.float64)
@@ -319,7 +286,6 @@ def run_exp2_occlusion_and_visual(
         "paper_fp_pct": round(100.0 * fp / max(1, int((~gt_hand_w).sum())), 2),
     }
 
-    # 2) Dark neutral pen across puzzle
     pen_frame = base_frame.copy()
     gt_pen_full = np.zeros(base_frame.shape[:2], dtype=np.uint8)
     pp0 = (int(x0 + gw * 0.12), int(y0 + gh * 0.85))
@@ -338,13 +304,11 @@ def run_exp2_occlusion_and_visual(
         "paper_fp_pct": round(100.0 * fp_p / max(1, int((~gt_pen_w).sum())), 2),
     }
 
-    # 3) Illumination false-positive checks (dim 0.45x + diagonal shadow)
     dim_f = np.clip(base_frame.astype(np.float32) * 0.45, 0, 255).astype(np.uint8)
     _, st_dim = projector.project(dim_f, gres0, sres0, prep=preprocess_frame(dim_f, max_width=640))
     sh_f = np.stack([add_uneven_illumination(base_frame[:, :, c], 0.45, 1.0) for c in range(3)], axis=2)
     _, st_sh = projector.project(sh_f, gres0, sres0, prep=preprocess_frame(sh_f, max_width=640))
 
-    # 4) Save 3-panel visual comparison figure (cropped around puzzle board)
     bx0 = max(0, int(x0 - gw * 0.12))
     by0 = max(0, int(y0 - gh * 0.12))
     bx1 = min(base_frame.shape[1], int(x1 + gw * 0.25))
@@ -415,7 +379,6 @@ def run_exp3_max_tilt_angle(
         sres = solve_best_orientation(gres, words, reader, allow_tolerant=True)
         dims_ok = (gres.rows, gres.cols) == (10, 10)
         acc = _gt_letter_acc(sres.read_result, EX1_GT) if dims_ok else 0.0
-        # Compare detected inner corners to ground-truth tilted corners (accounting for any cyclic corner order)
         cur_inner = cv2.perspectiveTransform(dst0, gres.H_inv.astype(np.float64)).reshape(4, 2)
         c_err = min(
             float(np.linalg.norm(np.roll(cur_inner, shift, axis=0) - gt_inner_tilted, axis=1).mean())
@@ -446,7 +409,6 @@ def _plot_reproj_and_tilt(
 ) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.7), dpi=150)
 
-    # Left: Tracked AR Corner Reprojection Error over 100 frames
     track_f = [r["frame"] for r in exp1_rows if r["state"] == "TRACK"]
     track_e = [r["corner_reproj_err_px"] for r in exp1_rows if r["state"] == "TRACK"]
     ax1.plot(track_f, track_e, color="#2563eb", linewidth=1.8, label="Per-frame Corner Reproj Error (px)")
@@ -463,7 +425,6 @@ def _plot_reproj_and_tilt(
     ax1.legend(fontsize=8.5)
     ax1.grid(linestyle="--", alpha=0.35)
 
-    # Right: Maximum Perspective Tilt Angle Sweep
     degs = [r["tilt_deg"] for r in exp3_rows]
     accs = [r["letter_acc_pct"] for r in exp3_rows]
     wf = [r["words_found"] for r in exp3_rows]

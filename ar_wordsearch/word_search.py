@@ -1,19 +1,4 @@
-"""8-Direction Word Search Engine, Tolerant Search & Orientation Solver (Task T3).
 
-Features required by Task T3:
-- Search in all 8 directions (N, NE, E, SE, S, SW, W, NW) using GridMap directions.
-- Returns per word: found status, match_type ("exact" | "tolerant" | "not_found"),
-  start cell, direction, cell path, and all occurrences.
-- Handles repeated words, intersecting words, and palindromes (deduplicating
-  reversed identical placements so a palindrome is not double-counted).
-- Tolerant Search: when a word is not found exactly, allows 1-2 substitutions
-  from Top-3 candidates ONLY in low-confidence/ambiguous cells, marked as
-  "tolerant" (found with doubt), while strictly preventing false positives
-  on absent words (e.g. ROBOT).
-- Orientation Solver: evaluates all 4 rotations of the warped grid and picks
-  the orientation by the number of words found (not confidence alone), mapping
-  matched cells back to the original T2 warped-grid coordinates for H_inv projection.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +15,6 @@ from .letter_reader import GridReadResult, LetterReader
 
 @dataclass(frozen=True)
 class Substitution:
-    """Record of one tolerant-search character substitution."""
 
     row: int
     col: int
@@ -42,25 +26,23 @@ class Substitution:
 
 @dataclass(frozen=True)
 class WordOccurrence:
-    """One concrete placement of a word in the grid."""
 
     word: str
-    start_cell: Tuple[int, int]                 # in rotated reading grid coords
-    direction: str                              # one of N, NE, E, SE, S, SW, W, NW
-    cells: Tuple[Tuple[int, int], ...]          # in rotated reading grid coords
-    orig_cells: Tuple[Tuple[int, int], ...]     # mapped back to original T2 warped grid
-    match_type: str                             # "exact" or "tolerant"
+    start_cell: Tuple[int, int]                
+    direction: str                            
+    cells: Tuple[Tuple[int, int], ...]         
+    orig_cells: Tuple[Tuple[int, int], ...]     
+    match_type: str                             
     mean_confidence: float
     substitutions: Tuple[Substitution, ...] = ()
 
 
 @dataclass
 class WordMatchResult:
-    """Search outcome for a single target word."""
 
     word: str
     found: bool
-    match_type: str                             # "exact" | "tolerant" | "not_found"
+    match_type: str                           
     start_cell: Optional[Tuple[int, int]] = None
     direction: Optional[str] = None
     cells: Tuple[Tuple[int, int], ...] = ()
@@ -72,9 +54,8 @@ class WordMatchResult:
 
 @dataclass
 class PuzzleSolveResult:
-    """Complete T3 output for a detected grid and word list."""
 
-    rotation_k: int                             # 0=0deg, 1=90deg CW, 2=180deg, 3=270deg CW
+    rotation_k: int                             
     rotation_deg: int
     read_result: GridReadResult
     matches: List[WordMatchResult]
@@ -82,10 +63,9 @@ class PuzzleSolveResult:
     tolerant_count: int
     found_count: int
     total_words: int
-    orientation_scores: Dict[int, Tuple[int, int, float]]  # deg -> (exact, total_found, mean_conf)
+    orientation_scores: Dict[int, Tuple[int, int, float]]  
 
 
-# -------------------------------------------------------- Coordinate Mapping
 
 def unrotate_cell(
     r_rot: int,
@@ -94,7 +74,6 @@ def unrotate_cell(
     orig_cols: int,
     rotation_k: int,
 ) -> Tuple[int, int]:
-    """Map cell (r_rot, c_rot) from k*90-deg CW rotated grid back to original T2 grid."""
     k = rotation_k % 4
     if k == 0:
         return r_rot, c_rot
@@ -106,13 +85,11 @@ def unrotate_cell(
         return c_rot, orig_cols - 1 - r_rot
 
 
-# ----------------------------------------------------------- Search Engine
 
 def _deduplicate_occurrences(
     occurrences: List[WordOccurrence],
     is_palindrome: bool,
 ) -> List[WordOccurrence]:
-    """Deduplicate identical placements (and reversed identical paths for palindromes)."""
     seen = set()
     unique: List[WordOccurrence] = []
     for occ in occurrences:
@@ -134,7 +111,6 @@ def search_word_exact(
     orig_rows: int,
     orig_cols: int,
 ) -> List[WordOccurrence]:
-    """Find all exact 8-direction occurrences of `word` in `read_result`."""
     w = word.strip().upper()
     L = len(w)
     if L == 0:
@@ -200,15 +176,7 @@ def search_word_tolerant(
     min_cand_score: float = 0.45,
     min_word_mean_conf: float = 0.65,
 ) -> List[WordOccurrence]:
-    """Tolerant search allowing 1-2 substitutions from Top-3 ONLY in uncertain cells.
-
-    Strict guards prevent false positives on words not present in the puzzle:
-    - Short words (len <= 4): at most 1 substitution; longer words (len >= 5): up to 2.
-    - Every substituted cell must either have low top-1 confidence (< low_conf_thresh)
-      or have the target letter in Top-3 within `max_top1_margin` of top-1, AND
-      candidate confidence >= `min_cand_score`.
-    - Mean confidence of used letters across the entire word must be >= `min_word_mean_conf`.
-    """
+   
     w = word.strip().upper()
     L = len(w)
     if L < 3:
@@ -312,7 +280,6 @@ def search_words(
     orig_cols: Optional[int] = None,
     allow_tolerant: bool = True,
 ) -> List[WordMatchResult]:
-    """Search all target words (Exact first, then Tolerant fallback if not found)."""
     o_rows = read_result.rows if orig_rows is None else orig_rows
     o_cols = read_result.cols if orig_cols is None else orig_cols
 
@@ -367,7 +334,6 @@ def search_words(
     return results
 
 
-# --------------------------------------------------------- Orientation Solver
 
 def solve_best_orientation(
     grid_result: GridDetectionResult,
@@ -375,7 +341,6 @@ def solve_best_orientation(
     reader: LetterReader,
     allow_tolerant: bool = True,
 ) -> PuzzleSolveResult:
-    """Try all 4 rotations of the warped grid and choose orientation by words found."""
     all_reads = reader.read_all_orientations(
         grid_result.warped_gray, grid_result.cell_size
     )
@@ -421,19 +386,18 @@ def solve_best_orientation(
     )
 
 
-# --------------------------------------------------- Visualization Overlay (T3)
 
 WORD_COLORS_BGR: Tuple[Tuple[int, int, int], ...] = (
-    (75, 85, 235),    # coral red
-    (235, 145, 55),   # royal blue
-    (115, 195, 70),   # emerald green
-    (45, 175, 245),   # amber orange
-    (205, 95, 165),   # purple
-    (165, 185, 45),   # teal
-    (160, 85, 230),   # magenta
-    (70, 145, 175),   # olive gold
-    (215, 130, 100),  # steel blue
-    (95, 120, 210),   # warm salmon
+    (75, 85, 235),    
+    (235, 145, 55),   
+    (115, 195, 70),  
+    (45, 175, 245), 
+    (205, 95, 165),   
+    (165, 185, 45),  
+    (160, 85, 230),  
+    (70, 145, 175),  
+    (215, 130, 100),  
+    (95, 120, 210),  
 )
 
 
@@ -443,7 +407,6 @@ def draw_word_matches_overlay(
     solve_result: Optional[PuzzleSolveResult],
     alpha: float = 0.42,
 ) -> np.ndarray:
-    """Draw translucent rounded word lines on the frame using GridMap H_inv centers."""
     if solve_result is None or solve_result.found_count == 0:
         return frame
 
@@ -485,7 +448,6 @@ def draw_word_status_bar(
     words: List[str],
     solve_result: Optional[PuzzleSolveResult],
 ) -> np.ndarray:
-    """Draw compact bottom status bar showing found words in line colors and absent words."""
     if not words:
         return frame
 

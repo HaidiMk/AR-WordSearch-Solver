@@ -1,21 +1,4 @@
-"""5-State Machine, Lucas-Kanade Optical Flow Tracking & Robustness (Task T4).
 
-Implements strictly Classical Computer Vision (OpenCV + NumPy only):
-- 5-State Machine: SEARCH -> LOCK -> READ -> TRACK <-> LOST -> SEARCH.
-- Reduces full-frame T2 grid detection to <= 20% of frames (typically < 5%) by
-  tracking canonical grid features via Pyramidal Lucas-Kanade Optical Flow
-  (cv2.calcOpticalFlowPyrLK) with Forward-Backward error filtering and RANSAC
-  Homography directly from canonical warped coordinates (eliminating drift).
-- Motion Blur Gate (Laplacian variance + Sobel directional gradient symmetry +
-  corner velocity check) prevents reading letters from motion-blurred frames.
-- Temporal Letter Voting (TemporalLetterVoter) aggregates Top-3 candidate scores
-  across multiple sharp frames during READ to eliminate single-frame flicker.
-- Adaptive Anti-Jitter Corner Smoothing (motion-adaptive EMA) eliminates visual
-  jitter when stationary while staying lag-free during fast movement.
-- Handles >= 25% partial occlusion via RANSAC outlier rejection & feature
-  replenishment, and fast re-acquisition in LOST via ORB + BFMatcher + RANSAC
-  (re-locking the same puzzle without needing to re-read letters).
-"""
 
 from __future__ import annotations
 
@@ -51,7 +34,6 @@ from .word_search import (
 
 
 class TrackingState(str, Enum):
-    """Five operational states required by Task T4."""
 
     SEARCH = "SEARCH"
     LOCK = "LOCK"
@@ -62,50 +44,45 @@ class TrackingState(str, Enum):
 
 @dataclass
 class TrackerConfig:
-    """Tunable parameters for Task T4 tracking, voting, smoothing, and robustness."""
 
-    # LOCK stabilization & Motion Blur Gate
     lock_confirm_frames: int = 2
     lock_max_shift_px: float = 16.0
-    min_frame_blur: float = 15.0           # sanity check only; real gating uses illumination-invariant warped sharpness
-    min_warped_blur: float = 72.0          # bg-normalized+3x3 LapVar: 09_motion_blur=68.3 vs sharp/dark>=89.7
-    min_grad_axis_ratio: float = 0.40      # Sobel min(Ex,Ey)/max(Ex,Ey): catches 1D motion blur (0.21-0.34 vs >=0.45)
+    min_frame_blur: float = 15.0        
+    min_warped_blur: float = 72.0         
+    min_grad_axis_ratio: float = 0.40     
     max_read_shift_px: float = 14.0
 
     # READ temporal voting
     read_vote_frames: int = 3
-    max_read_attempts: int = 12            # max frames spent waiting for sharp votes
+    max_read_attempts: int = 12            
     allow_tolerant: bool = True
 
-    # TRACK Lucas-Kanade Optical Flow + RANSAC
     max_track_features: int = 140
     feature_quality: float = 0.01
     feature_min_dist: int = 7
     lk_win_size: int = 21
     lk_max_level: int = 3
-    fb_error_thresh: float = 2.0           # forward-backward consistency (small_gray px)
-    ransac_reproj_thresh: float = 3.0      # RANSAC threshold in small_gray px
+    fb_error_thresh: float = 2.0          
+    ransac_reproj_thresh: float = 3.0     
     min_track_inliers: int = 12
-    min_inlier_ratio: float = 0.25         # tolerates >=25-45% occlusion cleanly
+    min_inlier_ratio: float = 0.25        
     max_median_reproj_px: float = 3.5
-    replenish_threshold: int = 55          # replenish features when inliers fall below this
+    replenish_threshold: int = 55         
     replenish_min_inlier_ratio: float = 0.45
 
-    # Adaptive Anti-Jitter Corner Smoothing
     enable_smoothing: bool = True
-    smooth_alpha_min: float = 0.22         # strong smoothing when stationary
-    smooth_alpha_max: float = 0.90         # responsive tracking when moving fast
+    smooth_alpha_min: float = 0.22        
+    smooth_alpha_max: float = 0.90         
     smooth_disp_low_px: float = 1.5
     smooth_disp_high_px: float = 10.0
 
-    # Periodic appearance check (detects sheet swap without slowing down TRACK)
+
     verify_every_n: int = 15
     verify_min_ncc: float = 0.22
     verify_fail_limit: int = 3
 
-    # LOST fast re-acquisition (ORB + T2 fallback)
     lost_timeout_frames: int = 15
-    lost_grace_display_frames: int = 2     # avoid ghost overlay after brief flicker
+    lost_grace_display_frames: int = 2  
     orb_nfeatures: int = 500
     orb_ratio_thresh: float = 0.78
     orb_min_inliers: int = 14
@@ -114,7 +91,6 @@ class TrackerConfig:
 
 @dataclass
 class TrackerStats:
-    """Cumulative runtime telemetry for proving T4 requirements (e.g., full_detect_ratio <= 20%)."""
 
     total_frames: int = 0
     full_detect_frames: int = 0
@@ -144,12 +120,11 @@ class TrackerStats:
 
 @dataclass
 class TrackerStepResult:
-    """Output produced by WordSearchTracker.update() on every video frame."""
 
     state: TrackingState
     grid_result: Optional[GridDetectionResult]
     solve_result: Optional[PuzzleSolveResult]
-    tracked_points_full: Optional[np.ndarray] = None  # (N, 2) float32 active inliers
+    tracked_points_full: Optional[np.ndarray] = None 
     inlier_count: int = 0
     inlier_ratio: float = 0.0
     did_full_detect: bool = False
@@ -162,10 +137,8 @@ class TrackerStepResult:
     read_progress: Tuple[int, int] = (0, 0)
 
 
-# ----------------------------------------------------------- Temporal Voting
 
 class TemporalLetterVoter:
-    """Confidence-weighted temporal voting across multiple sharp frames (READ state)."""
 
     def __init__(self, rows: int, cols: int, rotation_k: int) -> None:
         self.rows = rows
@@ -179,7 +152,6 @@ class TemporalLetterVoter:
         self._valid_votes = np.zeros((rows, cols), dtype=np.int32)
 
     def add_read(self, read_result: GridReadResult, frame_weight: float = 1.0) -> None:
-        """Add one frame's per-cell Top-3 predictions into the voting accumulator."""
         if (read_result.rows, read_result.cols) != (self.rows, self.cols):
             return
         w = max(0.1, float(frame_weight))
@@ -199,7 +171,6 @@ class TemporalLetterVoter:
                         self._score_accum[r, c, LETTERS.index(ch)] += w * float(sc)
 
     def build_consensus(self) -> GridReadResult:
-        """Produce stabilized GridReadResult from all accumulated frame votes."""
         denom = max(1e-6, self._weight_sum)
         letters: List[List[str]] = [["?" for _ in range(self.cols)] for _ in range(self.rows)]
         confidences = np.zeros((self.rows, self.cols), dtype=np.float32)
@@ -249,17 +220,9 @@ class TemporalLetterVoter:
         )
 
 
-# ----------------------------------------------------------- Utility Helpers
 
 def assess_grid_sharpness(warped_gray: np.ndarray) -> Tuple[float, float]:
-    """Compute illumination-invariant (laplacian_var, sobel_axis_ratio) on the warped grid.
 
-    Normalizes local background brightness first so dim/evening lighting does NOT
-    falsely drop Laplacian variance (which otherwise scales with brightness^2),
-    then applies a mild 3x3 Gaussian blur to suppress amplified dark-room sensor noise.
-    - laplacian_var catches defocus blur and general motion blur.
-    - sobel_axis_ratio = min(E_gx, E_gy) / max(E_gx, E_gy) catches 1D directional blur.
-    """
     h, w = warped_gray.shape[:2]
     my, mx = max(2, h // 25), max(2, w // 25)
     inner = warped_gray[my : h - my, mx : w - mx]
@@ -279,7 +242,6 @@ def assess_grid_sharpness(warped_gray: np.ndarray) -> Tuple[float, float]:
 
 
 def _compute_thumb_ncc(gray_a: np.ndarray, gray_b: np.ndarray, size: int = 96) -> float:
-    """Zero-mean normalized cross-correlation between two grayscale grid crops (fast appearance check)."""
     ta = cv2.resize(gray_a, (size, size), interpolation=cv2.INTER_AREA).astype(np.float32)
     tb = cv2.resize(gray_b, (size, size), interpolation=cv2.INTER_AREA).astype(np.float32)
     va = ta.reshape(-1) - float(ta.mean())
@@ -305,7 +267,6 @@ def _adaptive_smooth_corners(
     raw_corners: np.ndarray,
     cfg: TrackerConfig,
 ) -> Tuple[np.ndarray, float]:
-    """Motion-adaptive EMA: strongly damps sub-pixel jitter when still, zero lag when moving."""
     disp = float(np.linalg.norm(raw_corners - prev_corners, axis=1).max())
     if not cfg.enable_smoothing:
         return raw_corners.copy(), disp
@@ -324,10 +285,8 @@ def _adaptive_smooth_corners(
     return smoothed, disp
 
 
-# --------------------------------------------------------- WordSearchTracker
 
 class WordSearchTracker:
-    """5-State Real-Time Tracker for AR Word Search Solver (Task T4)."""
 
     def __init__(
         self,
@@ -349,18 +308,15 @@ class WordSearchTracker:
     def _reset_internal(self) -> None:
         self.state = TrackingState.SEARCH
 
-        # LOCK state
         self._lock_count: int = 0
         self._lock_dims: Optional[Tuple[int, int]] = None
         self._lock_corners: Optional[np.ndarray] = None
         self._lock_last_grid: Optional[GridDetectionResult] = None
 
-        # READ state
         self._voter: Optional[TemporalLetterVoter] = None
         self._read_attempts: int = 0
         self._read_orientation_scores: Dict[int, Tuple[int, int, float]] = {}
 
-        # Active geometry & locked puzzle solution
         self._rows: int = 0
         self._cols: int = 0
         self._cell_size: int = 64
@@ -370,15 +326,13 @@ class WordSearchTracker:
         self._active_grid: Optional[GridDetectionResult] = None
         self._locked_solve: Optional[PuzzleSolveResult] = None
 
-        # Reference appearance + ORB keyframe for fast re-acquisition & drift detection
         self._ref_thumb: Optional[np.ndarray] = None
         self._ref_orb_kp_warp: Optional[np.ndarray] = None
         self._ref_orb_des: Optional[np.ndarray] = None
 
-        # Optical Flow tracking state (small_gray coordinates)
         self._prev_small_gray: Optional[np.ndarray] = None
-        self._track_pts_small: Optional[np.ndarray] = None  # (N, 1, 2) float32
-        self._ref_pts_warp: Optional[np.ndarray] = None     # (N, 2) float32
+        self._track_pts_small: Optional[np.ndarray] = None  
+        self._ref_pts_warp: Optional[np.ndarray] = None    
         self._track_frame_counter: int = 0
         self._verify_fail_streak: int = 0
 
@@ -386,13 +340,11 @@ class WordSearchTracker:
         self._lost_frames: int = 0
 
     def reset(self, reset_stats: bool = False) -> None:
-        """Reset tracker back to SEARCH (e.g., when switching to a different puzzle sheet)."""
         self._reset_internal()
         if reset_stats:
             self.stats.reset()
 
     def set_words(self, words: List[str]) -> None:
-        """Update target words and immediately re-run search if a puzzle is already read."""
         self.words = [w.strip().upper() for w in words if w.strip()]
         if self._locked_solve is not None and self._rows > 0:
             rr = self._locked_solve.read_result
@@ -417,7 +369,6 @@ class WordSearchTracker:
                 orientation_scores=self._locked_solve.orientation_scores,
             )
 
-    # ------------------------------------------------------- Internal Helpers
 
     def _build_grid_from_inner_full(
         self,
@@ -426,7 +377,6 @@ class WordSearchTracker:
         base_grid: Optional[GridDetectionResult] = None,
         warp_images: bool = False,
     ) -> Optional[GridDetectionResult]:
-        """Build a lightweight GridDetectionResult (updated H, H_inv, corners, GridMap) from inner corners."""
         dst = _warp_dst_corners(self._rows, self._cols, self._cell_size)
         H = cv2.getPerspectiveTransform(inner_full.astype(np.float32), dst)
         try:
@@ -479,7 +429,6 @@ class WordSearchTracker:
         )
 
     def _init_reference_board(self, gres: GridDetectionResult) -> None:
-        """Record canonical geometry, appearance thumbnail, and ORB descriptors of the locked board."""
         self._rows = gres.rows
         self._cols = gres.cols
         self._cell_size = gres.cell_size
@@ -498,7 +447,6 @@ class WordSearchTracker:
             gres.warped_gray, (96, 96), interpolation=cv2.INTER_AREA
         )
 
-        # Build ORB reference keypoints & descriptors on a compact 320px reference warp
         wh, ww = gres.warped_gray.shape[:2]
         orb_size = 320
         orb_gray = cv2.resize(gres.warped_gray, (orb_size, orb_size), interpolation=cv2.INTER_AREA)
@@ -520,7 +468,6 @@ class WordSearchTracker:
         inner_full: np.ndarray,
         existing_small: Optional[np.ndarray] = None,
     ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
-        """Detect Shi-Tomasi corners strictly inside the grid polygon and map them to warp coords."""
         sh, sw = prep.small_gray.shape[:2]
         inv_scale = np.array([1.0 / prep.scale_x, 1.0 / prep.scale_y], dtype=np.float32)
         poly_small = (inner_full * inv_scale).astype(np.int32)
@@ -585,10 +532,7 @@ class WordSearchTracker:
         prep: PreprocessedFrame,
         apply_smoothing: bool = True,
     ) -> Tuple[bool, Optional[np.ndarray], Optional[np.ndarray], int, float, float]:
-        """Run 1 frame of Pyramidal LK + Forward-Backward filter + RANSAC canonical Homography.
-
-        Returns (ok, inner_full_out, inlier_pts_full, inlier_count, inlier_ratio, disp_px).
-        """
+      
         if (
             self._prev_small_gray is None
             or self._track_pts_small is None
@@ -659,7 +603,6 @@ class WordSearchTracker:
         ):
             return False, None, None, inlier_count, inlier_ratio, 0.0
 
-        # Check median reprojection error on inliers (in small_gray px)
         proj_small = cv2.perspectiveTransform(
             src_warp[inlier_bool].reshape(-1, 1, 2), H_w2s
         ).reshape(-1, 2)
@@ -668,7 +611,6 @@ class WordSearchTracker:
         if med_reproj > self.cfg.max_median_reproj_px:
             return False, None, None, inlier_count, inlier_ratio, 0.0
 
-        # Project canonical grid corners to full-res image coordinates
         dst_warp = _warp_dst_corners(self._rows, self._cols, self._cell_size)
         raw_inner_small = cv2.perspectiveTransform(
             dst_warp.reshape(-1, 1, 2), H_w2s
@@ -677,7 +619,6 @@ class WordSearchTracker:
         scale_vec = np.array([prep.scale_x, prep.scale_y], dtype=np.float32)
         raw_inner_full = raw_inner_small * scale_vec
 
-        # Geometry & scale sanity checks
         if not cv2.isContourConvex(raw_inner_full.reshape(-1, 1, 2).astype(np.float32)):
             return False, None, None, inlier_count, inlier_ratio, 0.0
         fh, fw = prep.full_gray.shape[:2]
@@ -691,7 +632,6 @@ class WordSearchTracker:
             if not (0.18 <= area_ratio <= 5.0):
                 return False, None, None, inlier_count, inlier_ratio, 0.0
 
-        # Ensure corners remain within reasonable extended frame margins
         margin_x, margin_y = fw * 0.25, fh * 0.25
         if (
             np.any(raw_inner_full[:, 0] < -margin_x)
@@ -701,7 +641,6 @@ class WordSearchTracker:
         ):
             return False, None, None, inlier_count, inlier_ratio, 0.0
 
-        # Adaptive anti-jitter corner smoothing
         if apply_smoothing and self._smooth_inner_full is not None:
             inner_full_out, disp = _adaptive_smooth_corners(
                 self._smooth_inner_full, raw_inner_full, self.cfg
@@ -716,11 +655,9 @@ class WordSearchTracker:
 
         self._smooth_inner_full = inner_full_out
 
-        # Keep RANSAC inliers as active points (automatically discards points on an occluding hand!)
         kept_small = dst_small[inlier_bool].reshape(-1, 1, 2).astype(np.float32)
         kept_warp = src_warp[inlier_bool].astype(np.float32)
 
-        # Replenish fresh features inside grid if inliers drop while tracking is clean
         if (
             inlier_count < self.cfg.replenish_threshold
             and inlier_ratio >= self.cfg.replenish_min_inlier_ratio
@@ -742,7 +679,6 @@ class WordSearchTracker:
         return True, inner_full_out, inlier_pts_full, inlier_count, inlier_ratio, disp
 
     def _try_orb_reacquire(self, prep: PreprocessedFrame) -> Optional[np.ndarray]:
-        """Fast ORB + BFMatcher + RANSAC re-acquisition against the locked board (no T2/T3 needed!)."""
         if self._ref_orb_des is None or self._ref_orb_kp_warp is None:
             return None
 
@@ -789,7 +725,6 @@ class WordSearchTracker:
         if not _quad_geometry_valid(inner_full, min_side=max(48.0, min(fh, fw) * 0.10)):
             return None
 
-        # Verify visual similarity via lightweight 96x96 thumbnail NCC
         if self._ref_thumb is not None:
             H_f2w = cv2.getPerspectiveTransform(
                 inner_full.astype(np.float32),
@@ -802,7 +737,6 @@ class WordSearchTracker:
         return inner_full
 
     def _check_appearance_health(self, prep: PreprocessedFrame, inner_full: np.ndarray) -> bool:
-        """Periodic 96x96 thumbnail NCC check to catch board swaps without hurting partial occlusion."""
         if self._ref_thumb is None:
             return True
         H_thumb = cv2.getPerspectiveTransform(
@@ -817,10 +751,8 @@ class WordSearchTracker:
             self._verify_fail_streak = 0
         return self._verify_fail_streak < self.cfg.verify_fail_limit
 
-    # ------------------------------------------------------------ Main Step
 
     def update(self, prep: PreprocessedFrame) -> TrackerStepResult:
-        """Advance the 5-state machine by one frame."""
         self.stats.total_frames += 1
 
         if self.state == TrackingState.SEARCH:
@@ -839,7 +771,6 @@ class WordSearchTracker:
         )
         return res
 
-    # ---- State 1: SEARCH ----
 
     def _handle_search(self, prep: PreprocessedFrame) -> TrackerStepResult:
         self.stats.full_detect_frames += 1
@@ -888,7 +819,6 @@ class WordSearchTracker:
             grad_axis_ratio=axis_ratio,
         )
 
-    # ---- State 2: LOCK ----
 
     def _handle_lock(self, prep: PreprocessedFrame) -> TrackerStepResult:
         self.stats.full_detect_frames += 1
@@ -951,7 +881,6 @@ class WordSearchTracker:
         self._active_grid = gres
         self.state = TrackingState.READ
 
-    # ---- State 3: READ (Temporal Voting + Motion Blur Gate) ----
 
     def _perform_read_vote(
         self,
@@ -1005,7 +934,6 @@ class WordSearchTracker:
                 read_progress=(votes_so_far, self.cfg.read_vote_frames),
             )
 
-        # Sharp frame -> run LetterReader!
         self.stats.read_frames += 1
         weight = min(2.0, max(0.5, w_blur / 150.0))
 
@@ -1153,7 +1081,6 @@ class WordSearchTracker:
             disp=disp,
         )
 
-    # ---- State 4: TRACK (High-Speed Optical Flow — Zero T2/T3!) ----
 
     def _handle_track(self, prep: PreprocessedFrame) -> TrackerStepResult:
         ok, inner_full, inlier_pts, inl_cnt, inl_ratio, disp = self._step_lk_optical_flow(
@@ -1198,7 +1125,6 @@ class WordSearchTracker:
             did_full_detect=False,
         )
 
-    # ---- State 5: LOST (Fast ORB Re-Acquisition + T2 Fallback) ----
 
     def _handle_lost(self, prep: PreprocessedFrame) -> TrackerStepResult:
         self._lost_frames += 1
@@ -1286,7 +1212,6 @@ class WordSearchTracker:
         )
 
 
-# ------------------------------------------------ Visualization Helpers (T4)
 
 STATE_COLORS_BGR: Dict[TrackingState, Tuple[int, int, int]] = {
     TrackingState.SEARCH: (90, 150, 255),
@@ -1301,7 +1226,6 @@ def draw_tracking_debug_overlay(
     frame: np.ndarray,
     step: TrackerStepResult,
 ) -> np.ndarray:
-    """Draw active Optical Flow inlier keypoints on the frame in debug mode."""
     if step.tracked_points_full is None or len(step.tracked_points_full) == 0:
         return frame
     vis = frame.copy()

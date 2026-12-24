@@ -194,7 +194,6 @@ def evaluate_real_video_e2e(
         total_ms = (time.perf_counter() - t_total_0) * 1000.0
         state_str = step.state.value if hasattr(step.state, "value") else str(step.state)
 
-        # HUD overlay on output AR video
         cv2.rectangle(vis, (8, 8), (560, 44), (20, 20, 20), -1)
         hud = (
             f"F:{frame_idx} | {state_str} | AR:{'ON' if projected else 'OFF'} | "
@@ -242,7 +241,6 @@ def evaluate_real_video_e2e(
         fig_k.savefig(out_dir / "t5_real_ar_keyframes.png", dpi=140, bbox_inches="tight")
         plt.close(fig_k)
 
-    # Save E2E performance chart
     if rows:
         frames = [r["frame"] for r in rows]
         fig_c, ax = plt.subplots(figsize=(12, 4.2))

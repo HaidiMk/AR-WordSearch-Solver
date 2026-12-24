@@ -1,9 +1,3 @@
-"""T2 quantitative & visual evaluation across snapshots and example images.
-
-Usage:
-    python experiments/t2_experiments.py --sources snapshots Examples --out-dir results/t2
-"""
-
 from __future__ import annotations
 
 import argparse

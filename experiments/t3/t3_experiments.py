@@ -45,7 +45,6 @@ from ar_wordsearch.word_search import (
     solve_best_orientation,
 )
 
-# Verified ground-truth letter grids for the project Examples & printed sheet snapshots
 EX1_GT: List[str] = [
     "ELSBKQGBCN",
     "NGCHCERNBS",
@@ -130,7 +129,6 @@ def _plot_comparison_chart(
 ) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.8), dpi=150)
 
-    # Left: Per-image Top-1 accuracy (Baseline vs Enhanced)
     imgs = [r["image"].replace(".png", "").replace(".jpg", "") for r in per_image_rows]
     b_acc = [r["baseline_top1_pct"] for r in per_image_rows]
     e_acc = [r["enhanced_top1_pct"] for r in per_image_rows]
@@ -146,7 +144,6 @@ def _plot_comparison_chart(
     ax1.legend(fontsize=8.5)
     ax1.grid(axis="y", linestyle="--", alpha=0.4)
 
-    # Right: Top confused pairs (Baseline vs Enhanced)
     top_pairs = [p for p, _ in base_pairs.most_common(8)]
     labels = [f"{a}->{b}" for a, b in top_pairs]
     b_cnt = [base_pairs[p] for p in top_pairs]
@@ -188,7 +185,6 @@ def _save_solution_visual(
     )
     ax1.axis("off")
 
-    # Right panel: Top-3 candidates for the 5 lowest-confidence cells (like project description)
     rr = sres.read_result
     flat_cells = [rr.cells[r][c] for r in range(rr.rows) for c in range(rr.cols)]
     flat_cells.sort(key=lambda cp: cp.confidence)
@@ -231,7 +227,6 @@ def _save_top3_cards_visual(
     gt_grid: List[str],
     out_path: Path,
 ) -> None:
-    """Render visual Top-3 candidate cards for the 5 lowest-confidence cells (project spec style)."""
     rr = sres.read_result
     rot_k = (sres.rotation_deg // 90) % 4
     warped_rot = np.rot90(gres.warped_gray, k=rot_k)
@@ -265,7 +260,6 @@ def _save_top3_cards_visual(
         x0 = pad + idx * (card_w + gap)
         y0 = pad
 
-        # Orange top bar when Top-1 prediction differs from Ground Truth (or low confidence); navy blue otherwise
         is_misread = (cp.letter != gt_ch) if can_compare_gt else (conf < 0.85)
         top_color = (234, 138, 30) if is_misread else (15, 42, 74)
 
@@ -312,7 +306,6 @@ def main() -> int:
     if snap_dir.exists():
         for p in sorted(snap_dir.iterdir()):
             if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS:
-                # Skip negative desk & bent cropped edge case for clean GT matrix alignment
                 if p.name in ("10_no_grid_empty_desk.png", "02_rotated_diagonal_cropped.png"):
                     continue
                 eval_items.append((p, EX1_GT))
@@ -339,7 +332,6 @@ def main() -> int:
             print(f"{img_path.name:30s} | NO GRID")
             continue
 
-        # 1. Baseline & Enhanced Letter Recognition (evaluated at the true-GT-aligned orientation)
         t0 = time.perf_counter()
         sres_base = solve_best_orientation(gres, words, reader_base, allow_tolerant=True)
         ms_base = (time.perf_counter() - t0) * 1000.0
@@ -348,7 +340,6 @@ def main() -> int:
         sres_enh = solve_best_orientation(gres, words, reader_enh, allow_tolerant=True)
         ms_enh = (time.perf_counter() - t1) * 1000.0
 
-        # Align both to best GT rotation (in case motion blur fails word orientation)
         def eval_gt_accuracy(reader_obj: LetterReader, cm: np.ndarray, pairs: Counter, record_err: bool, mode: str):
             all4 = reader_obj.read_all_orientations(gres.warped_gray, gres.cell_size)
             best_rr = None
@@ -431,7 +422,6 @@ def main() -> int:
             f"(Ex={sres_enh.exact_count},Tol={sres_enh.tolerant_count}) | ROBOT_FP={robot_fp}"
         )
 
-    # Overall stats
     tot_cells = int(cm_base.sum())
     base_acc = 100.0 * float(np.trace(cm_base)) / max(1, tot_cells)
     enh_acc = 100.0 * float(np.trace(cm_enh)) / max(1, int(cm_enh.sum()))
@@ -448,7 +438,6 @@ def main() -> int:
     )
     _plot_comparison_chart(summary_rows, pairs_base, pairs_enh, out_dir / "t3_comparison.png")
 
-    # Save CSVs & JSON
     with (out_dir / "t3_word_search_results.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(summary_rows[0].keys()))
         w.writeheader()

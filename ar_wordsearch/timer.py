@@ -1,4 +1,3 @@
-"""Stage timing and FPS tracking utilities (T1)."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from typing import Dict, List
 
 
 class StageTimer:
-    """Measures execution time (in milliseconds) of each pipeline stage per frame."""
 
     def __init__(self, window_size: int = 30) -> None:
         self.window_size = window_size
@@ -40,7 +38,6 @@ class StageTimer:
         return sum(hist) / len(hist)
 
     def summary(self) -> Dict[str, float]:
-        """Return rolling average ms for every recorded stage."""
         return {stage: self.get_average(stage) for stage in self._history_ms}
 
     def reset(self) -> None:
@@ -50,7 +47,6 @@ class StageTimer:
 
 
 class FPSCounter:
-    """Tracks instantaneous, rolling, and overall median FPS (target >= 15 FPS median)."""
 
     def __init__(self, window_size: int = 30) -> None:
         self.window_size = window_size
@@ -60,7 +56,6 @@ class FPSCounter:
         self._intervals: List[float] = []
 
     def tick(self) -> float:
-        """Call once per processed frame. Returns instantaneous FPS."""
         now = time.perf_counter()
         if self._last_time is None:
             self._last_time = now
@@ -89,7 +84,6 @@ class FPSCounter:
 
     @property
     def windowed_median_fps(self) -> float:
-        """Median of FPS counted per 1-second window (not biased by bursty cameras)."""
         from .perf import median_windowed_fps
         return median_windowed_fps(self._intervals)
 

@@ -1,18 +1,3 @@
-"""Interactive OpenCV Window Demos for Every T1 Requirement (for TA / Live Defense).
-
-Each T1 requirement has its own clear command that opens a large, crisp OpenCV window:
-  1) Live T1 Pipeline (1280x720 -> 640x360 Downscale -> Gaussian -> Adaptive + FPS + Snapshot):
-     python experiments/t1_live_demo.py --demo pipeline --source snapshots
-  2) Filters comparison (Gaussian vs Median vs Bilateral + PSNR + Time):
-     python experiments/t1_live_demo.py --demo filters --source snapshots
-  3) Thresholding comparison (Otsu vs Adaptive under uneven lighting/shadow):
-     python experiments/t1_live_demo.py --demo threshold --source snapshots
-  4) Synthetic Motion Blur (with live trackbar for kernel size & angle):
-     python experiments/t1_live_demo.py --demo motion_blur --source snapshots
-
-Works seamlessly on snapshots folder, a single image, laptop webcam (0), or phone IP camera!
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -54,7 +39,6 @@ def _panel(
     size: tuple[int, int] = (640, 400),
     color: tuple[int, int, int] = (100, 255, 160),
 ) -> np.ndarray:
-    """Render a large, high-contrast panel with big readable title & metrics (PSNR, ms, etc.)."""
     if gray_or_bgr.ndim == 2:
         img = cv2.cvtColor(gray_or_bgr, cv2.COLOR_GRAY2BGR)
     else:
@@ -74,7 +58,6 @@ def _panel(
 
 
 def _add_footer_bar(grid_img: np.ndarray, text: str) -> np.ndarray:
-    """Attach a clear bottom control bar so keys are always visible during defense."""
     h, w = grid_img.shape[:2]
     bar = np.full((44, w, 3), (22, 26, 36), dtype=np.uint8)
     cv2.putText(bar, text, (16, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.68, (185, 220, 255), 2, cv2.LINE_AA)
@@ -105,7 +88,6 @@ def _save_snap(frame: np.ndarray, out_dir: Path, count: int) -> Path:
 
 
 def run_pipeline_demo(src: VideoSource, snap_dir: Path) -> None:
-    """Demo 0: Live T1 Dual-Resolution Pipeline + FPS Counter + Snapshot Capture."""
     win = "T1 Live Pipeline (1280x720 -> 640x360 -> Gaussian -> Adaptive)"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     fps_counter = FPSCounter(window_size=30)
@@ -180,7 +162,6 @@ def run_pipeline_demo(src: VideoSource, snap_dir: Path) -> None:
 
 
 def run_filters_demo(src: VideoSource, snap_dir: Path) -> None:
-    """Demo 1: Gaussian vs Median vs Bilateral with Big PSNR & Timing Readouts."""
     win = "T1 Demo 1: Denoising Filters Comparison (PSNR & Speed)"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     noise_modes = ["gaussian", "salt_pepper", "clean"]
@@ -256,7 +237,6 @@ def run_filters_demo(src: VideoSource, snap_dir: Path) -> None:
 
 
 def run_threshold_demo(src: VideoSource, snap_dir: Path) -> None:
-    """Demo 2: Otsu (Global) vs Adaptive Gaussian (Local) under Uneven Shadow."""
     win = "T1 Demo 2: Otsu vs Adaptive Threshold Under Shadow"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     add_shadow = True
@@ -328,7 +308,6 @@ def run_threshold_demo(src: VideoSource, snap_dir: Path) -> None:
 
 
 def run_motion_blur_demo(src: VideoSource, snap_dir: Path) -> None:
-    """Demo 3: Interactive Synthetic Motion Blur with Sliders & Big PSNR/Sharpness Readouts."""
     win = "T1 Demo 3: Synthetic Motion Blur & Laplacian Sharpness"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     cv2.createTrackbar("Kernel Size", win, 9, 25, lambda _: None)

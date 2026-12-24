@@ -1,21 +1,4 @@
-"""T1 letter *readability* evaluation (segmentation-based). NOT letter recognition.
 
-T3 (template matching) is not implemented yet, so no character is ever predicted here.
-Instead we ask a weaker, T1-appropriate question about a filtered image of a sheet whose
-letters are known: *after this filter, can each letter still be isolated as its own
-connected component with its original shape and its holes?*
-
-Per grid cell (ground truth = the clean reference, binarised the same way):
-  * segmented      exactly the same number of significant components as the clean cell and
-                   bounding-box IoU >= 0.5 with the clean letter box.
-  * mask_iou       pixel IoU of binarised filtered cell vs binarised clean cell (shape fidelity).
-  * holes_ok       number of holes equals the clean letter's holes (A B D O P Q R have holes;
-                   this matters later for O/Q/D separation).
-  * spurious       significant components in the cell that are not the letter (noise blobs).
-
-These numbers say nothing about which letter it is; they only bound how much a later
-recogniser could lose because of the filter.
-"""
 
 from __future__ import annotations
 
@@ -35,10 +18,10 @@ FONTS = {
 
 @dataclass
 class ReferenceSheet:
-    image: np.ndarray          # uint8 gray, dark letters on light paper
-    letters: List[List[str]]   # ground-truth letters [row][col]
-    cell: int                  # cell size in pixels
-    origin: Tuple[int, int]    # (x0, y0) of grid
+    image: np.ndarray         
+    letters: List[List[str]]  
+    cell: int                 
+    origin: Tuple[int, int]   
     n: int
     font: str
     letter_height_px: int
@@ -47,16 +30,14 @@ class ReferenceSheet:
 
 def make_reference_sheet(n: int = 10, font: str = "simplex", width: int = 1280,
                          height: int = 720, seed: int = 7, thickness: int = 1) -> ReferenceSheet:
-    """Deterministic n x n sheet of known capital letters (synthetic, printed-style)."""
     rng = np.random.default_rng(seed)
     letters = [[string.ascii_uppercase[int(rng.integers(0, 26))] for _ in range(n)] for _ in range(n)]
-    # make sure every grid contains letters that stress the filters (holes / thin strokes)
     for k, ch in enumerate("OQDBARIL"):
         letters[k // n][k % n] = ch if k < n * n else letters[k // n][k % n]
     cell = int(min((height - 40) // n, (width - 40) // n))
     x0 = (width - cell * n) // 2
     y0 = (height - cell * n) // 2
-    img = np.full((height, width), 235, np.uint8)  # paper, not pure white
+    img = np.full((height, width), 235, np.uint8)  
     scale = cell / 34.0 * 0.62
     thick = max(1, int(thickness))
     for r in range(n):
@@ -71,8 +52,7 @@ def make_reference_sheet(n: int = 10, font: str = "simplex", width: int = 1280,
 
 
 def binarise(gray: np.ndarray, method: str = "otsu") -> np.ndarray:
-    """Binarise (ink = 255). 'otsu' = global; 'adaptive' = the live pipeline's Gaussian
-    adaptive threshold (block 21, C 10)."""
+
     if method == "adaptive":
         return cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                                      cv2.THRESH_BINARY_INV, 21, 10)
@@ -96,7 +76,7 @@ def _cell_analysis(binary_cell: np.ndarray, min_area: int) -> Dict:
     holes = 0
     if hier is not None:
         for h in hier[0]:
-            if h[3] != -1:  # has a parent -> inner contour
+            if h[3] != -1:  
                 holes += 1
     return {"n_comp": len(comps), "bbox": bbox, "holes": holes, "mask": keep}
 
@@ -113,10 +93,7 @@ def _bbox_iou(a, b) -> float:
 
 def evaluate_readability(sheet: ReferenceSheet, test_gray: np.ndarray, min_area: int = 6,
                          method: str = "otsu") -> Dict[str, float]:
-    """Compare a (noisy/filtered) image against the clean sheet cell by cell.
 
-    Ground truth is always the clean sheet binarised with Otsu (ideal ink mask); the test
-    image is binarised with ``method``."""
     if test_gray.shape != sheet.image.shape:
         raise ValueError("test image must have the same shape as the reference sheet")
     ref_bin = binarise(sheet.image)
@@ -151,7 +128,6 @@ def evaluate_readability(sheet: ReferenceSheet, test_gray: np.ndarray, min_area:
 
 
 def stroke_and_contrast(sheet: ReferenceSheet) -> Dict[str, float]:
-    """Describe the clean reference ("original image quality")."""
     b = binarise(sheet.image)
     dist = cv2.distanceTransform(b, cv2.DIST_L2, 3)
     ink = sheet.image[b > 0]

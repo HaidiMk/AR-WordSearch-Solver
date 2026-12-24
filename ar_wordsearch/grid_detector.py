@@ -1,12 +1,4 @@
-"""Grid Detection, Perspective Transform, and Dimension Estimation (Task T2).
 
-Classical Computer Vision pipeline (OpenCV + NumPy only):
-- Lab 2-3: Background normalization (shadows), morphological dilation (bridging broken
-           frame borders under pen occlusion/blur) & opening (internal grid lines).
-- Lab 4:   Frequency-based periodicity check on 1D projection profiles (kills harmonics).
-- Lab 5:   Contours, approxPolyDP, convexHull, isContourConvex, warpPerspective.
-- Lab 6:   cornerSubPix sub-pixel corner refinement, Homography H and H_inv.
-"""
 
 from __future__ import annotations
 
@@ -30,16 +22,15 @@ MAX_GRID_DIM = 16
 
 @dataclass
 class GridDetectionResult:
-    """Output of Task T2 passed to T3 (reading) and T5 (AR projection)."""
 
-    corners: np.ndarray        # (4, 2) float32 in full-res coords [TL, TR, BR, BL]
-    H: np.ndarray              # (3, 3) float64: full-res frame -> warped grid
-    H_inv: np.ndarray          # (3, 3) float64: warped grid -> full-res frame
+    corners: np.ndarray       
+    H: np.ndarray             
+    H_inv: np.ndarray          
     rows: int
     cols: int
     cell_size: int
-    warped_bgr: np.ndarray     # (rows*cell_size, cols*cell_size, 3)
-    warped_gray: np.ndarray    # (rows*cell_size, cols*cell_size)
+    warped_bgr: np.ndarray     
+    warped_gray: np.ndarray   
     grid_map: GridMap
     score: float
     row_score: float
@@ -47,19 +38,13 @@ class GridDetectionResult:
     valid_cell_ratio: float
     has_internal_lines: bool
     candidates_checked: int
-    row_profile: np.ndarray    # 1D ink profile along rows (for debug/report plots)
-    col_profile: np.ndarray    # 1D ink profile along cols (for debug/report plots)
+    row_profile: np.ndarray   
+    col_profile: np.ndarray    
 
 
-# ------------------------------------------------------------------ Geometry
 
 def order_corners(pts: np.ndarray) -> np.ndarray:
-    """Order 4 corners deterministically as [TL, TR, BR, BL] at any rotation angle.
-
-    1. Sort clockwise around centroid using atan2 (guarantees non-crossing quad).
-    2. Rotate cyclically so index 0 is the corner closest to top-left (handles 45 deg
-       rotations deterministically via (x + y, y, x) tie-breaking).
-    """
+   
     pts = np.asarray(pts, dtype=np.float32).reshape(4, 2)
     center = pts.mean(axis=0)
     angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
@@ -76,7 +61,6 @@ def order_corners(pts: np.ndarray) -> np.ndarray:
 
 
 def _quad_geometry_valid(quad: np.ndarray, min_side: float = 30.0) -> bool:
-    """Reject slivers, tiny quads, or extreme perspective distortions."""
     ordered = order_corners(quad)
     edges = [
         float(np.linalg.norm(ordered[(i + 1) % 4] - ordered[i]))
@@ -110,7 +94,6 @@ def _extract_quads_from_mask(
     max_area_frac: float = 0.92,
     use_hull_fallback: bool = True,
 ) -> List[Tuple[float, np.ndarray]]:
-    """Extract convex quadrilateral candidates from a single downscaled binary mask."""
     h, w = mask.shape[:2]
     img_area = float(h * w)
     min_area = img_area * min_area_frac
@@ -129,7 +112,6 @@ def _extract_quads_from_mask(
         quad: Optional[np.ndarray] = None
         quad_area = area
 
-        # Direct polygonal approximation for intact closed frames
         if min_area <= area <= max_area:
             for eps in (0.02, 0.03, 0.04):
                 approx = cv2.approxPolyDP(cnt, eps * peri, True)
@@ -137,8 +119,7 @@ def _extract_quads_from_mask(
                     quad = approx.reshape(4, 2).astype(np.float32)
                     break
 
-        # Convex hull fallback (Lab 5): recovers hollow frames broken by a pen,
-        # mild shadow edge, or motion blur where contourArea collapses but hull stays intact.
+
         if quad is None and use_hull_fallback:
             hull = cv2.convexHull(cnt)
             h_area = cv2.contourArea(hull)
@@ -162,7 +143,6 @@ def _deduplicate_quads(
     raw_quads: List[Tuple[float, np.ndarray]],
     max_candidates: int = 8,
 ) -> List[np.ndarray]:
-    """Deduplicate near-identical quads (e.g. outer vs inner thickness of the same frame)."""
     raw_quads.sort(key=lambda item: item[0], reverse=True)
     unique: List[np.ndarray] = []
     for area, quad in raw_quads:
@@ -188,7 +168,6 @@ def find_quad_candidates(
     max_candidates: int = 8,
     include_fallback_masks: bool = False,
 ) -> List[np.ndarray]:
-    """Extract unique convex quadrilateral candidates from downscaled masks."""
     raw = _extract_quads_from_mask(
         small_binary, min_area_frac=min_area_frac, max_area_frac=max_area_frac
     )
@@ -202,7 +181,6 @@ def find_quad_candidates(
             )
         )
         if small_gray is not None:
-            # Background normalization removes sharp cast shadows (Lab 2-3 / T1)
             bg_norm = apply_background_normalization(small_gray, kernel_size=31)
             bg_bin = apply_adaptive_threshold(
                 apply_gaussian(bg_norm, ksize=3), block_size=15, c_val=10, invert=True
@@ -222,7 +200,6 @@ def refine_corners_subpix(
     win_size: int = 7,
     max_shift_px: float = 10.0,
 ) -> np.ndarray:
-    """Refine the 4 corner positions to sub-pixel accuracy on the full-resolution grayscale image."""
     h, w = full_gray.shape[:2]
     orig = np.asarray(corners_full, dtype=np.float32).reshape(4, 2)
     margin = float(win_size + 1)
@@ -248,10 +225,8 @@ def refine_corners_subpix(
     return order_corners(out)
 
 
-# --------------------------------------------------- Dimension Estimation & Scoring
 
 def _strip_outer_border(binary: np.ndarray, base_trim_frac: float = 0.02) -> np.ndarray:
-    """Remove the black outer grid frame so edge rows/cols do not bias projections."""
     h, w = binary.shape[:2]
     my = max(2, int(round(h * base_trim_frac)))
     mx = max(2, int(round(w * base_trim_frac)))
@@ -291,7 +266,6 @@ def _strip_outer_border(binary: np.ndarray, base_trim_frac: float = 0.02) -> np.
 
 
 def _remove_internal_grid_lines(binary: np.ndarray) -> Tuple[np.ndarray, bool]:
-    """Detect and suppress internal cell lines via morphological opening (Lab 2-3)."""
     h, w = binary.shape[:2]
     h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, w // 3), 1))
     v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(15, h // 3)))
@@ -318,7 +292,6 @@ def _score_axis_periodicity(
     min_n: int = MIN_GRID_DIM,
     max_n: int = MAX_GRID_DIM,
 ) -> Tuple[int, float]:
-    """Estimate number of cells N in [min_n, max_n] along one 1D ink projection profile."""
     L = len(profile)
     if L < max_n * 3:
         return min_n, 0.0
@@ -385,7 +358,6 @@ def _score_axis_periodicity(
 
 
 def _cell_occupancy_ratio(binary: np.ndarray, rows: int, cols: int) -> float:
-    """Fraction of (rows x cols) cells with plausible capital-letter ink density."""
     h, w = binary.shape[:2]
     ys = np.linspace(0, h, rows + 1, dtype=int)
     xs = np.linspace(0, w, cols + 1, dtype=int)
@@ -406,7 +378,6 @@ def _cell_occupancy_ratio(binary: np.ndarray, rows: int, cols: int) -> float:
 
 
 def _trim_excess_white_margin_1d(profile: np.ndarray) -> Tuple[int, int]:
-    """Trim excess empty white padding at both ends of a 1D ink profile down to 0.5 * median_gap."""
     L = len(profile)
     p = profile.astype(np.float64)
     p_max = float(p.max())
@@ -440,7 +411,6 @@ def _trim_excess_white_margin_1d(profile: np.ndarray) -> Tuple[int, int]:
 
     start = int(round(max(0.0, float(runs[0][0]) - half_gap)))
     end = int(round(min(float(L), float(runs[-1][1]) + half_gap)))
-    # Guardrail: do not trim >35% of the frame (avoids collapsing sparse prose pages into fake grids)
     if (end - start) < 0.65 * L:
         return 0, L
     return start, end
@@ -451,7 +421,6 @@ def estimate_grid_dimensions(
     min_n: int = MIN_GRID_DIM,
     max_n: int = MAX_GRID_DIM,
 ) -> Tuple[int, int, float, float, float, bool, np.ndarray, np.ndarray]:
-    """Infer (rows, cols) and grid quality scores from a warped grayscale grid probe."""
     denoised = apply_gaussian(probe_gray, ksize=3)
     binary = apply_adaptive_threshold(denoised, block_size=21, c_val=10, invert=True)
     inner = _strip_outer_border(binary)
@@ -482,7 +451,6 @@ def estimate_grid_dimensions(
     )
 
 
-# --------------------------------------------------------------- Main Detector
 
 def _evaluate_candidates(
     candidates_small: List[np.ndarray],
@@ -492,7 +460,6 @@ def _evaluate_candidates(
     min_valid_cell_ratio: float,
     min_total_score: float,
 ):
-    """Score a list of downscaled quad candidates and return the best passing payload."""
     scale_vec = np.array([prep.scale_x, prep.scale_y], dtype=np.float32)
     probe_dst = np.array(
         [
@@ -558,11 +525,7 @@ def _estimate_inner_span_1d(
     n: int,
     min_trim_frac: float = 0.022,
 ) -> Tuple[float, float, bool]:
-    """Locate the [start, end] span of `n` equally spaced letter cells along a 1D ink profile.
 
-    Handles printed puzzles that have generous white padding inside the black outer frame
-    (where uniform division of the black frame would cut through the top/bottom/outer letters).
-    """
     L = len(profile)
     if L < n * 4:
         return 0.0, float(L), False
@@ -625,7 +588,6 @@ def _refine_inner_padding(
     cols: int,
     cell_size: int,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Tighten H, H_inv, and warped grid when significant white padding exists inside the black frame."""
     h, w = warped_gray.shape[:2]
     bg_k = max(21, int(round(cell_size * 0.9)) | 1)
     norm = apply_background_normalization(warped_gray, kernel_size=bg_k)
@@ -635,7 +597,6 @@ def _refine_inner_padding(
         blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, bsize, 12
     )
 
-    # Clear continuous outer frame border (up to 24% of one cell)
     max_b = max(4, int(round(cell_size * 0.24)))
     top = 0
     for r in range(max_b):
@@ -705,12 +666,8 @@ def detect_grid(
     min_valid_cell_ratio: float = 0.62,
     min_total_score: float = 0.38,
 ) -> Optional[GridDetectionResult]:
-    """Detect the word-search grid frame, warp to square cells, and build GridMap.
 
-    Uses a fast primary pass on prep.small_binary, and only runs shadow/occlusion
-    fallback masks when no confident grid was found in the primary pass.
-    Returns None when no valid grid is present (Rejection requirement).
-    """
+
     primary_cands = find_quad_candidates(
         prep.small_binary, small_gray=prep.small_gray, include_fallback_masks=False
     )
@@ -724,7 +681,6 @@ def detect_grid(
         min_total_score=min_total_score,
     )
 
-    # Fallback pass for cast shadows, pen occlusion, or motion blur breaking the border
     if best_payload is None or best_payload[-1] < 0.55:
         fallback_cands = find_quad_candidates(
             prep.small_binary, small_gray=prep.small_gray, include_fallback_masks=True
@@ -759,10 +715,8 @@ def detect_grid(
         best_score,
     ) = best_payload
 
-    # Sub-pixel corner refinement on full-resolution grayscale (Lab 6)
     corners_refined = refine_corners_subpix(prep.full_gray, quad_full)
 
-    # Final Perspective Warp with square cells (cell_size x cell_size)
     warp_w = cols * cell_size
     warp_h = rows * cell_size
     dst_corners = np.array(
@@ -787,7 +741,6 @@ def detect_grid(
     warped_gray = cv2.warpPerspective(
         prep.full_gray, H, (warp_w, warp_h), flags=cv2.INTER_LINEAR
     )
-    # Tighten H / H_inv when the printed sheet has extra white margin inside the black frame
     H, H_inv, warped_bgr, warped_gray = _refine_inner_padding(
         prep, H, H_inv, warped_bgr, warped_gray, rows, cols, cell_size
     )
@@ -819,7 +772,6 @@ def draw_grid_overlay(
     result: Optional[GridDetectionResult],
     show_cells: bool = False,
 ) -> np.ndarray:
-    """Draw detected grid frame, corner numbers 1..4, and optionally inverse-projected cell centers."""
     vis = frame.copy()
     if result is None:
         return vis

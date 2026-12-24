@@ -1,14 +1,4 @@
-"""Unified VideoSource interface (T1).
 
-Supports:
-- Laptop webcam or USB/virtual mobile camera (DroidCam / Iriun) via integer index (e.g. "0", "1").
-- Mobile IP camera stream via URL (e.g. "http://192.168.1.5:8080/video", "rtsp://...").
-- Video files (.mp4, .avi, .mov, .mkv).
-- Image folders (sorted list of images) or a single image file.
-
-Every frame returned by read() is normalised to the target resolution (default 1280x720),
-so the whole pipeline always runs at the size the project specifies.
-"""
 
 from __future__ import annotations
 
@@ -22,14 +12,12 @@ IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 
 
 def fit_frame(frame: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Return frame resized to (width, height) if its size differs; otherwise unchanged."""
     if frame.shape[1] == width and frame.shape[0] == height:
         return frame
     return cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
 
 
 class VideoSource:
-    """Single interface to read frames from camera, IP stream, video file, or image folder."""
 
     def __init__(
         self,
@@ -50,7 +38,6 @@ class VideoSource:
         self.image_index: int = 0
         self.source_type: str = "unknown"
         self.frame_count: int = 0
-        # Resolution reported by the capture device itself (0x0 for image sources).
         self.reported_size: Tuple[int, int] = (0, 0)
 
         self._open()
@@ -58,7 +45,6 @@ class VideoSource:
     def _open(self) -> None:
         src = self.raw_source
 
-        # Case 1: integer camera index (passed as int or numeric string like "0", "1")
         if isinstance(src, int) or (isinstance(src, str) and src.isdigit()):
             cam_idx = int(src)
             self.source_type = "camera"
@@ -75,7 +61,6 @@ class VideoSource:
 
         src_str = str(src)
 
-        # Case 2: Mobile IP camera stream (HTTP / RTSP)
         if src_str.startswith(("http://", "https://", "rtsp://")):
             self.source_type = "stream"
             self.cap = cv2.VideoCapture(src_str)
@@ -91,7 +76,6 @@ class VideoSource:
         if not path.exists():
             raise FileNotFoundError(f"Video source not found: {path}")
 
-        # Case 3: Folder of images (e.g., snapshots folder)
         if path.is_dir():
             self.source_type = "image_folder"
             self.image_paths = sorted(
@@ -102,13 +86,11 @@ class VideoSource:
                 raise RuntimeError(f"No supported images found in folder: {path}")
             return
 
-        # Case 4: Single image file
         if path.suffix.lower() in IMAGE_EXTENSIONS:
             self.source_type = "image_file"
             self.image_paths = [path]
             return
 
-        # Case 5: Video file (.mp4, .avi, etc.)
         self.source_type = "video_file"
         self.cap = cv2.VideoCapture(str(path))
         if not self.cap.isOpened():

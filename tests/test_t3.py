@@ -1,5 +1,3 @@
-"""Unit tests for Task T3 (LetterReader, Secondary Features, Word Search, Tolerant Search, Orientation)."""
-
 from __future__ import annotations
 
 import unittest
@@ -31,7 +29,6 @@ def _make_mock_read(
     top3_override: dict[tuple[int, int], tuple[tuple[str, float], ...]] | None = None,
     rotation_k: int = 0,
 ) -> GridReadResult:
-    """Build a deterministic GridReadResult for testing search logic directly."""
     R = len(rows_str)
     C = len(rows_str[0])
     letters = [list(r) for r in rows_str]
@@ -74,7 +71,6 @@ def _make_mock_read(
 
 
 def _render_grid_image(grid_rows: list[str], cell: int = 44, angle_deg: float = 0.0) -> np.ndarray:
-    """Render a clean 1280x720 page with a known grid of capital letters."""
     R, C = len(grid_rows), len(grid_rows[0])
     gw, gh = C * cell, R * cell
     desk = np.full((720, 1280, 3), (120, 145, 175), dtype=np.uint8)
@@ -167,11 +163,7 @@ class TestT3LetterReader(unittest.TestCase):
 
 class TestT3WordSearch(unittest.TestCase):
     def test_exact_search_8_directions_repeats_intersections_and_palindrome(self) -> None:
-        # 6x6 grid containing:
-        # - CAT horizontally E at row 0 (0,0)-(0,2) AND vertically S at col 0 (0,0)-(2,0) [repeated + intersecting]
-        # - DOG backwards W at row 1 (1,4)-(1,2)
-        # - LEVEL palindrome diagonally SE at (0,1)->(4,5) [must appear ONCE, not twice!]
-        # - SUN diagonally NW at (5,5)->(3,3)
+
         grid = [
             "CLXXXX",
             "AEXGOD",
@@ -180,21 +172,15 @@ class TestT3WordSearch(unittest.TestCase):
             "XXXXUL",
             "XXXXXS",
         ]
-        # Verify LEVEL at (0,1)=L, (1,2)=E? Let's place explicitly for clean test:
         arr = [list("XXXXXX") for _ in range(6)]
-        # CAT E: (0,0),(0,1),(0,2)
         for i, ch in enumerate("CAT"):
             arr[0][i] = ch
-        # CAT S: (0,0),(1,0),(2,0) — intersects at (0,0) and repeats CAT
         for i, ch in enumerate("CAT"):
             arr[i][0] = ch
-        # DOG W: (5,4),(5,3),(5,2)
         for i, ch in enumerate("DOG"):
             arr[5][4 - i] = ch
-        # LEVEL SE: (1,1),(2,2),(3,3),(4,4),(5,5) — palindrome!
         for i, ch in enumerate("LEVEL"):
             arr[1 + i][1 + i] = ch
-        # BIN NE: (4,0),(3,1),(2,2)? (2,2) is E; put BIN NE at (5,0),(4,1),(3,2)
         for i, ch in enumerate("BIN"):
             arr[5 - i][i] = ch
 
@@ -212,12 +198,10 @@ class TestT3WordSearch(unittest.TestCase):
         self.assertEqual(len(bin_occs), 1)
         self.assertEqual(bin_occs[0].direction, "NE")
 
-        # Palindrome must be deduplicated to 1 placement (not counted both SE and NW)
         pal_occs = search_word_exact("LEVEL", rr, 6, 6)
         self.assertEqual(len(pal_occs), 1)
 
     def test_tolerant_search_recovers_low_conf_error_and_rejects_absent_word(self) -> None:
-        # True word CORNER is at row 0, but cell (0,1) 'O' was misread as 'Q' with close Top-2 'O'
         grid = [
             "CQRNER",
             "ABCDEF",
@@ -246,7 +230,6 @@ class TestT3WordSearch(unittest.TestCase):
         self.assertEqual(robot_m.match_type, "not_found")
 
     def test_tolerant_search_refuses_high_confidence_mismatch(self) -> None:
-        # Even if 'O' is 2nd candidate with low score 0.30 against high-conf 0.96 'X', reject!
         grid = ["CXRNER", "ABCDEF", "GHIJKL", "MNOPQS", "TUVWXY", "ZABCDE"]
         overrides = {(0, 1): (("X", 0.96), ("O", 0.30), ("Q", 0.25))}
         rr = _make_mock_read(grid, top3_override=overrides)
@@ -268,8 +251,7 @@ class TestT3WordSearch(unittest.TestCase):
                     self.assertEqual(unrotate_cell(rr, cc, R0, C0, k), (r0, c0))
 
     def test_orientation_solver_picks_true_rotation_by_words_found(self) -> None:
-        # 8x8 grid filled with 180-deg-symmetric background letters (N, S, Z, H, O, I)
-        # plus clear target words CAMERA, PIXEL, EDGE so orientation is decided by words!
+
         grid = [
             "CAMERANH",
             "NOSZHPIO",

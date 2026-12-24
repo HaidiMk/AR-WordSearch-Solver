@@ -1,12 +1,3 @@
-"""B2 Core: Trie + 8-Neighbor Backtracking & Wasla Polyline Subclass.
-
-Directly reuses `ar_wordsearch` without duplicating T1–T5 code:
-- Uses `ar_wordsearch.word_search` dataclasses (`WordOccurrence`, `WordMatchResult`,
-  `PuzzleSolveResult`, `Substitution`, `WORD_COLORS_BGR`, `unrotate_cell`).
-- Subclasses `ar_wordsearch.ar_overlay.AROverlayProjector` (inherits 100% of T5
-  ROI H_inv projection, cv2.blendLinear, and Lab/YCrCb/NCC occlusion masking).
-"""
-
 from __future__ import annotations
 
 import time
@@ -31,7 +22,6 @@ class TrieNode:
 
 
 class Trie:
-    """Prefix Trie for early branch pruning during 8-neighbor backtracking."""
 
     def __init__(self, words: Sequence[str]) -> None:
         self.root = TrieNode()
@@ -49,7 +39,6 @@ class Trie:
 
 
 def is_bent_path(path: Sequence[Tuple[int, int]]) -> bool:
-    """True if the path turns at least once (non-collinear)."""
     if len(path) < 3:
         return False
     dr0, dc0 = path[1][0] - path[0][0], path[1][1] - path[0][1]
@@ -64,7 +53,6 @@ def search_raw_grid(
     words: Sequence[str],
     max_paths_per_word: int = 50,
 ) -> Tuple[Dict[str, List[List[Tuple[int, int]]]], float, int, int]:
-    """Trie-pruned 8-neighbor Backtracking (no cell reuse). Returns (paths, ms, nodes, pruned)."""
     t0 = time.perf_counter()
     rows = len(grid)
     cols = len(grid[0]) if rows > 0 else 0
@@ -124,7 +112,6 @@ def search_raw_grid(
             path.pop()
             visited[r][c] = False
 
-    # Put bent paths first so Wasla turns are visible immediately before pressing [n]
     for w in trie.words:
         found[w].sort(key=lambda p: (0 if is_bent_path(p) else 1, p[0][0], p[0][1]))
 
@@ -132,7 +119,6 @@ def search_raw_grid(
 
 
 def _wasla_tolerant_word(word: str, read_result, orig_rows: int, orig_cols: int, max_paths: int = 10):
-    """1-mismatch tolerant free-path fallback using T3 Top-3 candidates in uncertain cells."""
     from ar_wordsearch.word_search import Substitution, WordOccurrence, unrotate_cell
 
     w = word.strip().upper()
@@ -213,7 +199,6 @@ def wasla_search_words(
     orig_cols: Optional[int] = None,
     allow_tolerant: bool = True,
 ):
-    """Drop-in replacement for `ar_wordsearch.word_search.search_words` (same signature!)."""
     from ar_wordsearch.word_search import WordMatchResult, WordOccurrence, unrotate_cell
 
     o_rows = read_result.rows if orig_rows is None else orig_rows
@@ -257,7 +242,6 @@ def wasla_search_words(
 
 
 def wasla_solve_best_orientation(grid_result, words: List[str], reader, allow_tolerant: bool = True):
-    """Drop-in replacement for `ar_wordsearch.word_search.solve_best_orientation` (same signature!)."""
     from ar_wordsearch.word_search import PuzzleSolveResult
 
     all_reads = reader.read_all_orientations(grid_result.warped_gray, grid_result.cell_size)
@@ -285,12 +269,10 @@ def wasla_solve_best_orientation(grid_result, words: List[str], reader, allow_to
 
 
 def make_wasla_projector_class():
-    """Create WaslaProjector subclassing `ar_wordsearch.ar_overlay.AROverlayProjector`."""
     from ar_wordsearch.ar_overlay import AROverlayProjector
     from ar_wordsearch.word_search import WORD_COLORS_BGR
 
     class WaslaProjector(AROverlayProjector):
-        """Inherits 100% of T5 AROverlayProjector; only draws numbered Polylines + [n] cycling."""
 
         active_instance: Optional["WaslaProjector"] = None
 
@@ -343,7 +325,6 @@ def make_wasla_projector_class():
             def center(r: int, c: int) -> Tuple[int, int]:
                 return (int(round((c + 0.5) * cell_size)), int(round((r + 0.5) * cell_size)))
 
-            # Pass 1: Rounded semi-transparent Polylines
             for idx, m in enumerate(solve_result.matches):
                 occ = self._active_occ(m)
                 if occ is None or not occ.orig_cells:
@@ -366,7 +347,6 @@ def make_wasla_projector_class():
 
             canvas_bgr = np.clip(color_layer, 0, 255).astype(np.uint8)
 
-            # Pass 2: Numbered badges (1..N) + end arrow
             for idx, m in enumerate(solve_result.matches):
                 occ = self._active_occ(m)
                 if occ is None or not occ.orig_cells:

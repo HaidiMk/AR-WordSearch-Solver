@@ -1,17 +1,3 @@
-"""Classical Computer Vision Letter Recognition (Task T3).
-
-Implements strictly Classical CV (OpenCV + NumPy, no ML/DL/OCR engines):
-- Connected Components (cv2.connectedComponentsWithStats) to isolate each letter.
-- Aspect-preserving canonical normalization (32x32 canvas, centered).
-- Multi-font Template Bank (A-Z across >= 4 distinct fonts: bundled DejaVu
-  TrueType fonts + system Arial/Liberation if present + OpenCV Hershey fonts).
-- Normalized Cross-Correlation (NCC, mathematically equivalent to cv2.TM_CCOEFF_NORMED).
-- Secondary shape features to disambiguate similar letters (O/Q/D, I/L, B/R/P, C/G):
-  enclosed holes (RETR_CCOMP), aspect ratio (w/h), horizontal symmetry, left
-  vertical stem coverage, left sharp corners, and bottom-right corner tail.
-- Returns per-cell best letter, confidence score, and Top-3 candidates.
-"""
-
 from __future__ import annotations
 
 import string
@@ -31,7 +17,6 @@ INNER_SIZE: int = 24
 
 @dataclass(frozen=True)
 class CellPrediction:
-    """Recognition output for a single grid cell."""
 
     row: int
     col: int
@@ -45,22 +30,19 @@ class CellPrediction:
 
 @dataclass
 class GridReadResult:
-    """Recognition output for an entire grid at one specific 90-deg rotation."""
 
     rows: int
     cols: int
-    rotation_k: int                        # 0=0deg, 1=90deg CW, 2=180deg, 3=270deg CW
-    letters: List[List[str]]               # [r][c] -> top-1 predicted char (or '?')
-    confidences: np.ndarray                # (rows, cols) float32
+    rotation_k: int                        
+    letters: List[List[str]]              
+    confidences: np.ndarray               
     top3: List[List[Tuple[Tuple[str, float], ...]]]
     cells: List[List[CellPrediction]]
     mean_confidence: float
 
 
-# ------------------------------------------------ Normalization & Shape Features
 
 def count_enclosed_holes(crop_bw: np.ndarray) -> int:
-    """Count enclosed interior holes via RETR_CCOMP contour hierarchy (Lab 5)."""
     bh, bw = crop_bw.shape[:2]
     padded = cv2.copyMakeBorder(crop_bw, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=0)
     contours, hier = cv2.findContours(padded, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
@@ -80,16 +62,7 @@ def compute_secondary_features(
     aspect: float,
     holes: int,
 ) -> np.ndarray:
-    """Compute classical 6D shape descriptor on a canonical binary glyph canvas.
-
-    Features:
-      0: aspect_ratio (w / h)          -> separates I from L/T/H/W/M
-      1: holes (0, 1, 2)               -> separates B(2), A/D/O/P/Q/R(1), others(0)
-      2: sym_lr (left-right IoU)       -> separates symmetric O/H/M/W from D/Q/C/G/L
-      3: left_stem (vertical coverage) -> separates straight-left D/B/E/F/L from curved O/Q/C
-      4: left_corners (TL+BL ink)      -> separates sharp-corner D/B/E/F from rounded O/Q/C
-      5: br_corner (bottom-right ink)  -> separates Q/R/G tail from O/P/C
-    """
+   
     b = canvas_u8 > 0
     b_lr = b[:, ::-1]
     union_lr = int((b | b_lr).sum())
@@ -125,10 +98,7 @@ def normalize_glyph(
     size: int = TEMPLATE_SIZE,
     inner: int = INNER_SIZE,
 ) -> Optional[Tuple[np.ndarray, np.ndarray, float, int]]:
-    """Crop tight bounding box, resize preserving aspect ratio, center on canvas.
 
-    Returns (canvas_u8, smoothed_float32, aspect_ratio, holes) or None if empty.
-    """
     ys, xs = np.where(binary_mask > 0)
     if ys.size == 0:
         return None
@@ -156,7 +126,6 @@ def normalize_glyph(
 
 
 def _to_unit_zero_mean(arr_f32: np.ndarray) -> np.ndarray:
-    """Flatten and zero-mean L2-normalize so dot product == cv2.TM_CCOEFF_NORMED."""
     v = np.ascontiguousarray(arr_f32, dtype=np.float32).reshape(-1)
     v = v - float(v.mean())
     norm = float(np.linalg.norm(v))
@@ -165,10 +134,8 @@ def _to_unit_zero_mean(arr_f32: np.ndarray) -> np.ndarray:
     return v / norm
 
 
-# ------------------------------------------------------------ Template Bank
 
 def _discover_truetype_fonts() -> List[Tuple[str, Path]]:
-    """Locate >= 4 distinct cross-platform TrueType fonts (bundled with Matplotlib + OS)."""
     specs: List[Tuple[str, Path]] = []
     try:
         import matplotlib
@@ -215,10 +182,8 @@ def _render_hershey_glyph(cv_font: int, ch: str, thickness: int = 3) -> np.ndarr
     return bw
 
 
-# ----------------------------------------------------------- Grid Binarization
 
 def binarize_warped_grid(warped_gray: np.ndarray, cell_size: int) -> np.ndarray:
-    """Shadow-invariant binarization of the warped grid with outer/internal frame cleanup."""
     h, w = warped_gray.shape[:2]
     bg_k = max(21, int(round(cell_size * 0.9)) | 1)
     norm = apply_background_normalization(warped_gray, kernel_size=bg_k)
@@ -228,7 +193,6 @@ def binarize_warped_grid(warped_gray: np.ndarray, cell_size: int) -> np.ndarray:
         blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, bsize, 12
     )
 
-    # Suppress continuous outer black grid frame on all 4 sides (up to 24% of one cell)
     max_b = max(4, int(round(cell_size * 0.24)))
     top = 0
     for r in range(max_b):
@@ -258,7 +222,6 @@ def binarize_warped_grid(warped_gray: np.ndarray, cell_size: int) -> np.ndarray:
     if right > 0:
         bw[:, max(0, w - right - 2) :] = 0
 
-    # Suppress internal cell separator lines via morphological opening (Lab 2-3) if present
     h_k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, w // 3), 1))
     v_k = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(15, h // 3)))
     h_lines = cv2.morphologyEx(bw, cv2.MORPH_OPEN, h_k)
@@ -276,7 +239,6 @@ def binarize_warped_grid(warped_gray: np.ndarray, cell_size: int) -> np.ndarray:
 
 
 def segment_letter_component(binary_cell: np.ndarray) -> Optional[np.ndarray]:
-    """Isolate the main capital letter inside a binary cell via Connected Components."""
     rh, rw = binary_cell.shape[:2]
     if rh < 4 or rw < 4:
         return None
@@ -307,7 +269,7 @@ def segment_letter_component(binary_cell: np.ndarray) -> Optional[np.ndarray]:
         dist = float(np.hypot(centroids[i][0] - cx_roi, centroids[i][1] - cy_roi)) / max_dist
         score = float(area) * max(0.15, 1.2 - dist)
         if touches and (cw > 0.9 * rw or ch > 0.9 * rh):
-            score *= 0.20  # likely pen occlusion edge or border residue
+            score *= 0.20 
         cands.append((score, i, area, dist))
 
     if not cands:
@@ -323,7 +285,6 @@ def segment_letter_component(binary_cell: np.ndarray) -> Optional[np.ndarray]:
 
     mask = (labels == main_idx).astype(np.uint8) * 255
 
-    # Re-attach broken strokes belonging to the same central letter
     for _, idx, area, dist in cands[1:]:
         if area >= 0.18 * main_area and dist < 0.55:
             x0 = int(stats[idx, cv2.CC_STAT_LEFT])
@@ -336,10 +297,8 @@ def segment_letter_component(binary_cell: np.ndarray) -> Optional[np.ndarray]:
     return mask
 
 
-# --------------------------------------------------------------- LetterReader
 
 class LetterReader:
-    """Multi-font NCC Template Matching + Classical Shape Feature Letter Reader."""
 
     def __init__(
         self,
@@ -352,9 +311,9 @@ class LetterReader:
         self.use_secondary_features = use_secondary_features
 
         self.font_names: List[str] = []
-        self._template_vecs: np.ndarray   # (M, size*size) float32
-        self._template_feats: np.ndarray  # (M, 6) float32
-        self._template_lidx: np.ndarray   # (M,) int32
+        self._template_vecs: np.ndarray   
+        self._template_feats: np.ndarray  
+        self._template_lidx: np.ndarray   
         self._letter_cols: List[np.ndarray] = []
         self._template_imgs: Dict[str, List[np.ndarray]] = {ch: [] for ch in LETTERS}
 
@@ -365,9 +324,8 @@ class LetterReader:
         feats: List[np.ndarray] = []
         lidxs: List[int] = []
 
-        # 1) Cross-platform TrueType fonts (DejaVu Sans Bold/Reg, Mono Bold, Serif Bold, etc.)
         try:
-            import PIL.ImageFont  # noqa: F401
+            import PIL.ImageFont  
 
             for fname, fpath in _discover_truetype_fonts():
                 self.font_names.append(fname)
@@ -386,7 +344,6 @@ class LetterReader:
         except Exception:
             pass
 
-        # 2) Pure OpenCV Hershey fonts (guarantees >= 4 distinct fonts even without PIL)
         hershey_specs = [
             ("Hershey-Simplex", cv2.FONT_HERSHEY_SIMPLEX, 3),
             ("Hershey-Duplex", cv2.FONT_HERSHEY_DUPLEX, 3),
@@ -423,10 +380,8 @@ class LetterReader:
         obs_feats: np.ndarray,
         use_secondary: Optional[bool] = None,
     ) -> np.ndarray:
-        """Compute (N, 26) per-letter confidence matrix via NCC + optional secondary features."""
         sec = self.use_secondary_features if use_secondary is None else use_secondary
-        # Exact Normalized Cross-Correlation (equivalent to cv2.TM_CCOEFF_NORMED)
-        ncc = obs_vecs @ self._template_vecs.T  # (N, M)
+        ncc = obs_vecs @ self._template_vecs.T 
 
         if sec:
             tf = self._template_feats[None, :, :]
@@ -453,7 +408,6 @@ class LetterReader:
         col: int = 0,
         use_secondary: Optional[bool] = None,
     ) -> CellPrediction:
-        """Recognize a single grayscale cell image (returns best letter, confidence, Top-3)."""
         h, w = cell_gray.shape[:2]
         pad = max(1, int(round(min(h, w) * 0.06)))
         roi = cell_gray[pad : h - pad, pad : w - pad]
@@ -496,7 +450,6 @@ class LetterReader:
         warped_gray: np.ndarray,
         cell_size: int,
     ) -> Tuple[int, int, List[Tuple[int, int, np.ndarray, np.ndarray, float, int]]]:
-        """Binarize & segment every cell ONCE (reused across all 4 rotations)."""
         bw_grid = binarize_warped_grid(warped_gray, cell_size)
         R = bw_grid.shape[0] // cell_size
         C = bw_grid.shape[1] // cell_size
@@ -528,7 +481,6 @@ class LetterReader:
         rotation_k: int,
         use_secondary: Optional[bool] = None,
     ) -> GridReadResult:
-        """Evaluate one 90-deg CW rotation (rotation_k in {0, 1, 2, 3}) from base cells."""
         k = rotation_k % 4
         R = R0 if k % 2 == 0 else C0
         C = C0 if k % 2 == 0 else R0
@@ -616,7 +568,6 @@ class LetterReader:
         rotation_k: int = 0,
         use_secondary: Optional[bool] = None,
     ) -> GridReadResult:
-        """Read all cells of a warped square-cell grid at a single orientation."""
         R0, C0, base_cells = self._extract_base_cells(warped_gray, cell_size)
         return self._read_orientation_from_base(
             R0, C0, base_cells, rotation_k=rotation_k, use_secondary=use_secondary
@@ -628,7 +579,6 @@ class LetterReader:
         cell_size: int,
         use_secondary: Optional[bool] = None,
     ) -> List[GridReadResult]:
-        """Segment cells ONCE and return GridReadResult for all 4 rotations (0, 90, 180, 270 CW)."""
         R0, C0, base_cells = self._extract_base_cells(warped_gray, cell_size)
         return [
             self._read_orientation_from_base(

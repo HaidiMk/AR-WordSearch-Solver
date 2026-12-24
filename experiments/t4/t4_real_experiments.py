@@ -48,7 +48,6 @@ def annotate_tracking_frame(
 ) -> np.ndarray:
     vis = draw_tracking_debug_overlay(frame, step)
 
-    # Draw grid boundary if available
     if step.grid_result is not None:
         corners = getattr(step.grid_result, "corners_full", None)
         if corners is None:
@@ -135,7 +134,6 @@ def main() -> int:
         vis = annotate_tracking_frame(frame, res, frame_idx, elapsed_ms, found, len(words))
         writer.write(vis)
 
-        # Capture representative keyframes (first occurrence of key states + mid/late TRACK)
         if state_str not in seen_states and len(keyframes) < 4:
             seen_states.add(state_str)
             keyframes.append((f"Frame {frame_idx} ({state_str})", vis.copy()))
@@ -164,7 +162,6 @@ def main() -> int:
         print("No frames were read from the video.")
         return 1
 
-    # Aggregate real metrics
     n = len(rows)
     times = [r["total_ms"] for r in rows]
     track_times = [r["total_ms"] for r in rows if r["state"] == "TRACK"]
@@ -195,7 +192,6 @@ def main() -> int:
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    # Save keyframes visual strip
     if keyframes:
         fig_k, axes_k = plt.subplots(1, len(keyframes), figsize=(5 * len(keyframes), 4.2))
         if len(keyframes) == 1:
@@ -208,7 +204,6 @@ def main() -> int:
         fig_k.savefig(out_dir / "t4_real_keyframes.png", dpi=140, bbox_inches="tight")
         plt.close(fig_k)
 
-    # Plot frame time and state timeline
     frames = [r["frame"] for r in rows]
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 6), sharex=True)
 

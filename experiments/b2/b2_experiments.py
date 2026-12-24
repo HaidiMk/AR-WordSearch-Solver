@@ -1,20 +1,3 @@
-"""Experiments & visual benchmark suite for Bonus B2 (Bent-Path Word Search: Trie + Backtracking).
-
-Evaluates the B2 solver on:
-1) Primary real puzzle boards in data/Examples/:
-   - example_1.png      -> data/Examples/words.txt
-   - example_2.jpg      -> data/Examples/words.txt
-   - example 8 x 8 .jpg -> text_files/words_8x8.txt
-2) The canonical B2 bent-path showcase board (9x9) demonstrating a bent word path
-   (CAMERA: (1,1)->(1,2)->(2,3)->(3,3)->(4,2)->(4,1)) with numbered letter order badges (1..6)
-   alongside a classic straight word (PIXEL).
-
-Writes clean reports and solved puzzle images (with color-matched step badges on all paths) to:
-- results/b2/b2_experiments_summary.json
-- results/b2/b2_experiments_report.md
-- results/b2/solved_*.png
-"""
-
 from __future__ import annotations
 
 import json
@@ -129,7 +112,6 @@ def _draw_step_badges(
     cell_px: int,
     badge_color: Tuple[int, int, int] = (45, 32, 22),
 ) -> None:
-    """Draw numbered circular step badges (1, 2, 3...) at the top-left corner of each cell in a path."""
     r_badge = max(9, int(round(cell_px * 0.21)))
     off = int(round(cell_px * 0.27))
     font_scale = max(0.36, cell_px / 145.0)
@@ -160,7 +142,6 @@ def _render_solved_real_board(
     title: str,
     elapsed_ms: float = 0.0,
 ) -> np.ndarray:
-    """Project solved B2 paths (with color-matched numbered badges on all paths) + right metrics panel."""
     rows, cols, cs = grid_res.rows, grid_res.cols, grid_res.cell_size
     wh, ww = rows * cs, cols * cs
     ov_bgr = np.zeros((wh, ww, 3), dtype=np.uint8)
@@ -255,7 +236,6 @@ def _render_bent_demo_board(
     elapsed_ms: float,
     cell_px: int = 58,
 ) -> np.ndarray:
-    """Render the 9x9 canonical B2 bent-path diagram (CAMERA bent 1..6 + PIXEL straight 1..5) with side panel."""
     rows, cols = len(grid), len(grid[0])
     pad = 24
     board_w, board_h = cols * cell_px, rows * cell_px
@@ -390,7 +370,6 @@ def _clean_slug(stem: str) -> str:
 
 
 def _run_canonical_bent_showcase(output_dir: Path) -> B2CaseResult:
-    """Exact 9x9 board from the report figure: bent CAMERA (1..6) + straight PIXEL (1..5)."""
     grid_9x9 = [
         list("FNWNUJPGZ"),
         list("PCAFQQHZA"),

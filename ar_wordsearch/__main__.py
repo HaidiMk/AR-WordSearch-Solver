@@ -1,11 +1,3 @@
-"""Main CLI entry point for Real-Time AR Word Search Solver (T1 + T2 + T3 + T4 + T5).
-
-Single-command integrated application:
-    python -m ar_wordsearch --source 0 --words words.txt
-    python -m ar_wordsearch --source http://192.168.x.x:8080/video --words words.txt --debug
-    python -m ar_wordsearch --source 0 --words words.txt --mirror
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -38,7 +30,6 @@ from .word_search import (
 
 
 def load_words(words_path: str | Path | None) -> List[str]:
-    """Load target words (one per line) from a UTF-8 text file."""
     if not words_path:
         return []
     path = Path(words_path)
@@ -70,7 +61,6 @@ def draw_hud(
     snapshot_count: int,
     source_label: str,
 ) -> np.ndarray:
-    """Draw compact top HUD showing State Badge, FPS, timings, occlusion & controls on the live frame."""
     vis = frame.copy()
     h, w = vis.shape[:2]
     bar_h = 88
@@ -185,7 +175,6 @@ def _draw_top3_cards_strip(
     strip_h: int,
     page_idx: int = 0,
 ) -> None:
-    """Draw 5 cells per page (sorted by lowest confidence) with cropped patch and Top-3 candidates."""
     rr = solve_res.read_result
     cells_info = []
     for r in range(rr.rows):
@@ -283,7 +272,6 @@ def _make_debug_side_panel(
     panel_size: tuple[int, int],
     cards_page: int = 0,
 ) -> np.ndarray:
-    """Render rotated warped grid with recognized letters, confidences, Top-3 cards & occlusion tint in debug mode."""
     pw, ph = panel_size
     if grid_res is None or grid_res.warped_bgr.size == 0:
         panel = cv2.cvtColor(small_binary, cv2.COLOR_GRAY2BGR)
@@ -576,7 +564,6 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         last_solve = None
 
-                # T5: Cached AR Overlay Projection via Inverse Homography + Occlusion Masking
                 projector.enable_occlusion_mask = occlusion_enabled
                 timer.start("ar_project")
                 projected_frame, last_proj_stats = projector.project(
@@ -595,13 +582,11 @@ def main(argv: list[str] | None = None) -> int:
             assert last_frame is not None and last_prep is not None
 
             if not args.no_display:
-                # In clean AR mode, show only subtle border while locking/reading or full debug overlay in debug mode
                 if debug:
                     annotated = draw_grid_overlay(projected_frame, last_grid, show_cells=True)
                     if tracking_enabled and last_step is not None:
                         annotated = draw_tracking_debug_overlay(annotated, last_step)
                 elif last_grid is not None and last_solve is None:
-                    # Subtle grid outline during LOCK / READ before words are projected
                     annotated = draw_grid_overlay(projected_frame, last_grid, show_cells=False)
                 else:
                     annotated = projected_frame

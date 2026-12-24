@@ -1,5 +1,3 @@
-"""Unit tests & 16x16 performance check for B2 (Free-Path Words / Wasla Style)."""
-
 import unittest
 import numpy as np
 from b2.wasla import Trie, is_bent_path, search_raw_grid

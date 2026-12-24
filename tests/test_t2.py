@@ -1,5 +1,3 @@
-"""Unit tests for Task T2 (Grid Detection, Perspective Warp, GridMap, Rejection)."""
-
 from __future__ import annotations
 
 import string
@@ -21,7 +19,6 @@ def make_synthetic_page(
     with_outer_paper_border: bool = True,
     seed: int = 123,
 ) -> np.ndarray:
-    """Render a 1280x720 desk scene with a printed word-search page inside it."""
     rng = np.random.default_rng(seed)
     desk = np.full((720, 1280, 3), (95, 130, 165), dtype=np.uint8)
 
@@ -135,7 +132,6 @@ class TestT2(unittest.TestCase):
 
 
     def test_detect_grid_handles_large_inner_white_padding(self) -> None:
-        # 11x11 grid with wide inner white margin inside the black frame (like Nature sheet)
         rng = np.random.default_rng(99)
         frame = np.full((720, 1280, 3), 240, dtype=np.uint8)
         pad = 36
@@ -156,7 +152,6 @@ class TestT2(unittest.TestCase):
         self.assertIsNotNone(res)
         assert res is not None
         self.assertEqual((res.rows, res.cols), (11, 11))
-        # Cell (0, 0) center must align near the actual letter center (gx0 + pad + cell/2), NOT the empty corner!
         ix, iy = res.grid_map.cell(0, 0).image_center
         expected_x = gx0 + pad + cell * 0.5
         expected_y = gy0 + pad + cell * 0.5
