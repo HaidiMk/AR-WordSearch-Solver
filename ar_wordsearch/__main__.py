@@ -70,7 +70,7 @@ def draw_hud(
     snapshot_count: int,
     source_label: str,
 ) -> np.ndarray:
-    """Draw compact top HUD showing State, FPS, timings, occlusion & controls on the live frame."""
+    """Draw compact top HUD showing State Badge, FPS, timings, occlusion & controls on the live frame."""
     vis = frame.copy()
     h, w = vis.shape[:2]
     bar_h = 88
@@ -78,30 +78,60 @@ def draw_hud(
     cv2.rectangle(overlay, (0, 0), (w, bar_h), (20, 24, 32), -1)
     cv2.addWeighted(overlay, 0.72, vis, 0.28, 0.0, vis)
 
+    # Distinct vivid BGR colors for the 5 T4 tracking states
+    badge_palette = {
+        TrackingState.SEARCH: (210, 115, 25),   # Blue
+        TrackingState.LOCK: (0, 185, 235),      # Amber / Yellow
+        TrackingState.READ: (215, 165, 0),      # Cyan
+        TrackingState.TRACK: (45, 175, 50),     # Green
+        TrackingState.LOST: (40, 45, 225),      # Red
+    }
+
     if tracking_enabled and step_res is not None:
         st = step_res.state
+        badge_bg = badge_palette.get(st, STATE_COLORS_BGR.get(st, (110, 110, 110)))
         status_color = STATE_COLORS_BGR.get(st, (220, 220, 220))
         if st == TrackingState.READ:
             v, tgt = step_res.read_progress
-            prefix = f"[{st.value} {v}/{tgt}]"
-            if step_res.blur_rejected:
-                prefix += " BLUR-SKIP"
+            badge_label = f"STATE: {st.value} ({v}/{tgt})"
+            prefix = "BLUR-SKIP" if step_res.blur_rejected else f"Voting {v}/{tgt}"
         elif st == TrackingState.LOCK:
-            prefix = f"[{st.value}]"
-            if step_res.blur_rejected:
-                prefix += " BLUR-SKIP"
+            badge_label = f"STATE: {st.value}"
+            prefix = "BLUR-SKIP" if step_res.blur_rejected else "Stabilizing"
         elif st == TrackingState.TRACK:
             det_pct = 100.0 * tracker.stats.full_detect_ratio if tracker else 0.0
-            prefix = f"[TRACK | pts={step_res.inlier_count} | det={det_pct:.1f}%]"
+            badge_label = f"STATE: {st.value}"
+            prefix = f"pts={step_res.inlier_count} | det={det_pct:.1f}%"
         else:
-            prefix = f"[{st.value}]"
+            badge_label = f"STATE: {st.value}"
+            prefix = "Searching..." if st == TrackingState.SEARCH else "Re-acquiring..."
     else:
-        prefix = "[NO-TRACK]"
+        badge_label = "STATE: NO-TRACK"
+        badge_bg = (45, 165, 85) if grid_res is not None else (50, 90, 210)
+        prefix = "Per-Frame Mode"
         status_color = (110, 255, 160) if grid_res is not None else (90, 140, 255)
 
     if paused:
-        prefix = f"PAUSED {prefix}"
+        badge_label = f"PAUSED | {badge_label}"
+        badge_bg = (85, 95, 110)
         status_color = (0, 220, 255)
+
+    # Draw prominent colored state box at top-left
+    (bw, bh), _ = cv2.getTextSize(badge_label, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 2)
+    box_x0, box_y0 = 12, 7
+    box_x1, box_y1 = box_x0 + bw + 18, box_y0 + bh + 12
+    cv2.rectangle(vis, (box_x0, box_y0), (box_x1, box_y1), badge_bg, -1)
+    cv2.rectangle(vis, (box_x0, box_y0), (box_x1, box_y1), (245, 245, 245), 1)
+    cv2.putText(
+        vis,
+        badge_label,
+        (box_x0 + 9, box_y1 - 6),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.52,
+        (255, 255, 255),
+        2,
+        cv2.LINE_AA,
+    )
 
     if grid_res is not None and solve_res is not None:
         grid_info = (
@@ -122,7 +152,7 @@ def draw_hud(
         occ_txt = " | Occ: OFF"
 
     line1 = (
-        f"{prefix} {grid_info} | FPS: {fps_counter.current_fps:4.1f} "
+        f"{prefix} | {grid_info} | FPS: {fps_counter.current_fps:4.1f} "
         f"(Med/1s: {fps_counter.windowed_median_fps:4.1f}) | Blur: {blur_score:5.1f}{occ_txt}"
     )
     timings = timer.summary()
@@ -130,12 +160,12 @@ def draw_hud(
     line2 = f"Timings -> {timing_str}" if timing_str else "Timings -> warming up..."
     line3 = (
         f"Source: {source_label} | Snaps: {snapshot_count} | "
-        "[q] Quit  [Space] Pause  [s] Snap  [d] Debug  [r] Reset  [t] Track  [o] Occlusion"
+        "[q] Quit  [Space] Pause  [s] Snap  [d] Debug  [c] Cells Page  [r] Reset  [t] Track  [o] Occlusion"
     )
 
-    cv2.putText(vis, line1, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.49, status_color, 2, cv2.LINE_AA)
+    cv2.putText(vis, line1, (box_x1 + 12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.48, status_color, 2, cv2.LINE_AA)
     cv2.putText(vis, line2, (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 0.47, (235, 235, 235), 1, cv2.LINE_AA)
-    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 210, 255), 1, cv2.LINE_AA)
+    cv2.putText(vis, line3, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (180, 210, 255), 1, cv2.LINE_AA)
 
     if debug:
         cv2.putText(
@@ -144,14 +174,116 @@ def draw_hud(
     return vis
 
 
+def _draw_top3_cards_strip(
+    canvas: np.ndarray,
+    warped_rotated: np.ndarray,
+    cell_size: int,
+    solve_res: PuzzleSolveResult,
+    x_start: int,
+    y_start: int,
+    strip_w: int,
+    strip_h: int,
+    page_idx: int = 0,
+) -> None:
+    """Draw 5 cells per page (sorted by lowest confidence) with cropped patch and Top-3 candidates."""
+    rr = solve_res.read_result
+    cells_info = []
+    for r in range(rr.rows):
+        for c in range(rr.cols):
+            cp = rr.cells[r][c]
+            patch = warped_rotated[r * cell_size : (r + 1) * cell_size, c * cell_size : (c + 1) * cell_size]
+            cells_info.append((cp.confidence, r, c, cp, patch))
+
+    cells_info.sort(key=lambda item: item[0])
+    if not cells_info:
+        return
+
+    per_page = 5
+    total_pages = max(1, (len(cells_info) + per_page - 1) // per_page)
+    cur_page = page_idx % total_pages
+    start_i = cur_page * per_page
+    page_items = cells_info[start_i : start_i + per_page]
+
+    header_txt = (
+        f"Top-3 Candidates (Lowest Confidence #{start_i + 1}-{start_i + len(page_items)} "
+        f"| Page {cur_page + 1}/{total_pages}, press [c]):"
+    )
+    cv2.putText(
+        canvas,
+        header_txt,
+        (x_start + 8, y_start + 13),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.36,
+        (180, 210, 255),
+        1,
+        cv2.LINE_AA,
+    )
+
+    gap = 6
+    card_w = max(44, (strip_w - gap * (per_page + 1)) // per_page)
+    card_y0 = y_start + 18
+    card_y1 = y_start + strip_h - 4
+    card_h = max(20, card_y1 - card_y0)
+
+    for idx, (conf, r, c, cp, patch) in enumerate(page_items):
+        cx0 = x_start + gap + idx * (card_w + gap)
+        cx1 = cx0 + card_w
+        is_uncertain = conf < 0.85
+        top_bar_bgr = (30, 140, 240) if is_uncertain else (130, 75, 25)
+
+        cv2.rectangle(canvas, (cx0, card_y0), (cx1, card_y1), (242, 246, 252), -1)
+        cv2.rectangle(canvas, (cx0, card_y0), (cx1, card_y1), (160, 175, 195), 1)
+        cv2.rectangle(canvas, (cx0, card_y0), (cx1, card_y0 + 3), top_bar_bgr, -1)
+
+        # Cropped cell thumbnail
+        thumb_sz = max(16, min(card_w - 14, int(card_h * 0.34)))
+        if patch.size > 0 and thumb_sz > 8:
+            thumb = cv2.resize(patch, (thumb_sz, thumb_sz), interpolation=cv2.INTER_AREA)
+            tx0 = cx0 + (card_w - thumb_sz) // 2
+            ty0 = card_y0 + 6
+            if ty0 + thumb_sz < card_y1 and tx0 + thumb_sz <= cx1:
+                canvas[ty0 : ty0 + thumb_sz, tx0 : tx0 + thumb_sz] = thumb
+
+        # Top-3 candidates list
+        text_y = card_y0 + thumb_sz + 18
+        for rank, (ch, sc) in enumerate(cp.top3[:3], start=1):
+            if text_y > card_y1 - 12:
+                break
+            txt_col = (15, 70, 160) if (rank == 1 and is_uncertain) else (20, 30, 45)
+            cv2.putText(
+                canvas,
+                f"{rank}.{ch} {sc:.2f}",
+                (cx0 + 4, text_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.33,
+                txt_col,
+                1,
+                cv2.LINE_AA,
+            )
+            text_y += 13
+
+        if card_h >= 85:
+            cv2.putText(
+                canvas,
+                f"({r},{c})",
+                (cx0 + 6, card_y1 - 3),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.28,
+                (90, 105, 125),
+                1,
+                cv2.LINE_AA,
+            )
+
+
 def _make_debug_side_panel(
     grid_res: Optional[GridDetectionResult],
     solve_res: Optional[PuzzleSolveResult],
     occ_mask_small: Optional[np.ndarray],
     small_binary: np.ndarray,
     panel_size: tuple[int, int],
+    cards_page: int = 0,
 ) -> np.ndarray:
-    """Render rotated warped grid with recognized letters, confidences & occlusion tint in debug mode."""
+    """Render rotated warped grid with recognized letters, confidences, Top-3 cards & occlusion tint in debug mode."""
     pw, ph = panel_size
     if grid_res is None or grid_res.warped_bgr.size == 0:
         panel = cv2.cvtColor(small_binary, cv2.COLOR_GRAY2BGR)
@@ -187,6 +319,7 @@ def _make_debug_side_panel(
     elif rot_k == 3:
         warped = cv2.rotate(warped, cv2.ROTATE_90_COUNTERCLOCKWISE)
 
+    warped_clean_rot = warped.copy()
     cs = grid_res.cell_size
     rows = warped.shape[0] // cs
     cols = warped.shape[1] // cs
@@ -227,19 +360,33 @@ def _make_debug_side_panel(
                 )
 
     canvas = np.full((ph, pw, 3), 24, dtype=np.uint8)
-    avail_h = ph - 40
+    top3_strip_h = 112 if (solve_res is not None and ph >= 280) else 0
+    avail_h = max(40, ph - 38 - top3_strip_h)
     scale = min(pw / warped.shape[1], avail_h / warped.shape[0])
     nw, nh = max(1, int(warped.shape[1] * scale)), max(1, int(warped.shape[0] * scale))
     resized = cv2.resize(warped, (nw, nh), interpolation=cv2.INTER_AREA)
     x0 = (pw - nw) // 2
-    y0 = 36 + (avail_h - nh) // 2
+    y0 = 34 + (avail_h - nh) // 2
     canvas[y0 : y0 + nh, x0 : x0 + nw] = resized
+
+    if solve_res is not None and top3_strip_h > 0:
+        _draw_top3_cards_strip(
+            canvas=canvas,
+            warped_rotated=warped_clean_rot,
+            cell_size=cs,
+            solve_res=solve_res,
+            x_start=4,
+            y_start=ph - top3_strip_h,
+            strip_w=pw - 8,
+            strip_h=top3_strip_h,
+            page_idx=cards_page,
+        )
 
     title = f"Locked Grid ({rows}x{cols}, rot={rot_k * 90}deg)"
     if occ_mask_small is not None and np.any(occ_mask_small):
         title += f" | Red=Occluded ({100.0 * (occ_mask_small > 0).mean():.0f}%)"
     cv2.putText(
-        canvas, title, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (110, 255, 160), 2
+        canvas, title, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (110, 255, 160), 2
     )
     return canvas
 
@@ -346,6 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     timer = StageTimer(window_size=30)
     paused = False
     debug = args.debug
+    cards_page = 0
     tracking_enabled = not args.no_tracking
     occlusion_enabled = not args.no_occlusion
 
@@ -487,6 +635,7 @@ def main(argv: list[str] | None = None) -> int:
                         projector.last_occlusion_mask if occlusion_enabled else None,
                         last_prep.small_binary,
                         (half_w, half_h),
+                        cards_page=cards_page,
                     )
                     display = np.hstack([main_resized, side])
 
@@ -501,11 +650,14 @@ def main(argv: list[str] | None = None) -> int:
                     paused = not paused
                 elif key == ord("d"):
                     debug = not debug
+                elif key == ord("c"):
+                    cards_page += 1
                 elif key == ord("r"):
                     tracker.reset(reset_stats=True)
                     projector.reset()
                     fps_counter.reset()
                     timer.reset()
+                    cards_page = 0
                     print("Tracker, AR overlay cache & timers reset -> SEARCH")
                 elif key == ord("t"):
                     tracking_enabled = not tracking_enabled
@@ -513,6 +665,7 @@ def main(argv: list[str] | None = None) -> int:
                     projector.reset()
                     fps_counter.reset()
                     timer.reset()
+                    cards_page = 0
                     print(f"T4 Tracking {'ENABLED' if tracking_enabled else 'DISABLED (T3 per-frame)'}")
                 elif key == ord("o"):
                     occlusion_enabled = not occlusion_enabled
@@ -522,6 +675,28 @@ def main(argv: list[str] | None = None) -> int:
                     snapshot_count += 1
                     out_path = snapshots_dir / f"snap_{session_id}_{snapshot_count:03d}.png"
                     cv2.imwrite(str(out_path), last_frame)
+                    if last_grid is not None and last_solve is not None:
+                        top3_strip = np.full((125, 480, 3), 255, dtype=np.uint8)
+                        warped_rot = last_grid.warped_bgr.copy()
+                        if last_solve.rotation_k == 1:
+                            warped_rot = cv2.rotate(warped_rot, cv2.ROTATE_90_CLOCKWISE)
+                        elif last_solve.rotation_k == 2:
+                            warped_rot = cv2.rotate(warped_rot, cv2.ROTATE_180)
+                        elif last_solve.rotation_k == 3:
+                            warped_rot = cv2.rotate(warped_rot, cv2.ROTATE_90_COUNTERCLOCKWISE)
+                        _draw_top3_cards_strip(
+                            top3_strip,
+                            warped_rot,
+                            last_grid.cell_size,
+                            last_solve,
+                            4,
+                            4,
+                            472,
+                            117,
+                            page_idx=cards_page,
+                        )
+                        top3_path = snapshots_dir / f"snap_{session_id}_{snapshot_count:03d}_top3.png"
+                        cv2.imwrite(str(top3_path), top3_strip)
                     print(f"Saved snapshot -> {out_path}")
 
     if not args.no_display:

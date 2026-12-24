@@ -98,7 +98,7 @@ python -m b2 --source data/snapshots --words text_files/words_b2.txt
 
    (ملاحظة: يمكن أيضاً استخدام text_files/words.txt أو text_files/words_8x8.txt مع B2)
 
-
+python -m b2 --source data/Examples/b2_wasla_test_sheet.png --words text_files/words_b2.txt --debug --loop
 ================================================================================
 [ALL] التحقق الشامل والتشغيل الحي النهائي المتكامل
 ================================================================================

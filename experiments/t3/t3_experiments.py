@@ -9,7 +9,7 @@ Evaluates all Task T3 requirements on the project Examples and captured snapshot
    (verifying 0 false positives on absent word ROBOT).
 
 Usage:
-    python experiments/t3_experiments.py --out-dir results/t3
+    python experiments/t3/t3_experiments.py --out-dir results/t3
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -224,6 +225,71 @@ def _save_solution_visual(
     plt.close(fig)
 
 
+def _save_top3_cards_visual(
+    gres,
+    sres,
+    gt_grid: List[str],
+    out_path: Path,
+) -> None:
+    """Render visual Top-3 candidate cards for the 5 lowest-confidence cells (project spec style)."""
+    rr = sres.read_result
+    rot_k = (sres.rotation_deg // 90) % 4
+    warped_rot = np.rot90(gres.warped_gray, k=rot_k)
+    cs = gres.cell_size
+
+    can_compare_gt = (rr.rows, rr.cols) == (len(gt_grid), len(gt_grid[0]))
+    cells_info = []
+    for r in range(rr.rows):
+        for c in range(rr.cols):
+            cp = rr.cells[r][c]
+            patch = warped_rot[r * cs : (r + 1) * cs, c * cs : (c + 1) * cs]
+            gt_ch = gt_grid[r][c] if can_compare_gt else cp.letter
+            cells_info.append((cp.confidence, r, c, cp, patch, gt_ch))
+
+    cells_info.sort(key=lambda x: x[0])
+    lowest5 = cells_info[:5]
+
+    card_w, card_h, gap, pad = 175, 285, 16, 24
+    W = pad * 2 + 5 * card_w + 4 * gap
+    H = pad * 2 + card_h
+
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    draw = ImageDraw.Draw(canvas)
+
+    mpl_ttf = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+    f_bold = ImageFont.truetype(str(mpl_ttf / "DejaVuSans-Bold.ttf"), 22)
+    f_reg = ImageFont.truetype(str(mpl_ttf / "DejaVuSans.ttf"), 20)
+    f_small = ImageFont.truetype(str(mpl_ttf / "DejaVuSans.ttf"), 13)
+
+    for idx, (conf, r, c, cp, patch, gt_ch) in enumerate(lowest5):
+        x0 = pad + idx * (card_w + gap)
+        y0 = pad
+
+        # Orange top bar when Top-1 prediction differs from Ground Truth (or low confidence); navy blue otherwise
+        is_misread = (cp.letter != gt_ch) if can_compare_gt else (conf < 0.85)
+        top_color = (234, 138, 30) if is_misread else (15, 42, 74)
+
+        draw.rectangle([x0, y0, x0 + card_w, y0 + card_h], fill=(241, 246, 252), outline=(203, 213, 225), width=2)
+        draw.rectangle([x0, y0, x0 + card_w, y0 + 7], fill=top_color)
+
+        if patch.size > 0:
+            patch_rgb = cv2.cvtColor(cv2.resize(patch, (105, 105), interpolation=cv2.INTER_AREA), cv2.COLOR_GRAY2RGB)
+            canvas.paste(Image.fromarray(patch_rgb), (x0 + (card_w - 105) // 2, y0 + 18))
+
+        for rank, (ch, sc) in enumerate(cp.top3[:3], start=1):
+            ty = y0 + 135 + (rank - 1) * 34
+            is_gt_match = can_compare_gt and (ch == gt_ch) and is_misread
+            ch_color = (180, 83, 9) if is_gt_match else (15, 23, 42)
+            draw.text((x0 + 18, ty), f"{rank}.", fill=(51, 65, 85), font=f_reg)
+            draw.text((x0 + 52, ty - 2), ch, fill=ch_color, font=f_bold)
+            draw.text((x0 + 95, ty), f"{sc:.2f}", fill=(51, 65, 85), font=f_reg)
+
+        gt_tag = f" | GT:{gt_ch}" if can_compare_gt else ""
+        draw.text((x0 + 24, y0 + 250), f"Cell ({r},{c}){gt_tag}", fill=(100, 116, 139), font=f_small)
+
+    canvas.save(out_path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate Task T3 (Letter Recognition & Word Search).")
     parser.add_argument("--words", default="text_files/words.txt", help="Path to target words file.")
@@ -355,6 +421,9 @@ def main() -> int:
         summary_rows.append(row)
         _save_solution_visual(
             frame, gres, sres_enh, words, img_path.name, vis_dir / f"t3_{img_path.stem}.png"
+        )
+        _save_top3_cards_visual(
+            gres, sres_enh, gt_grid, vis_dir / f"t3_top3_cards_{img_path.stem}.png"
         )
         print(
             f"{img_path.name:28s} | Base={row['baseline_top1_pct']:5.1f}% -> Enh={row['enhanced_top1_pct']:5.1f}% "
