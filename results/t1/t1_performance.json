@@ -1,0 +1,115 @@
+{
+  "latest": {
+    "run_id": "phone_ipcam",
+    "timestamp": "2026-12-19T21:25:35",
+    "environment": {
+      "platform": "Windows-11-10.0.26300-SP0",
+      "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+      "python": "3.12.7",
+      "opencv": "5.0.0",
+      "numpy": "2.3.4",
+      "cv2_threads": 8
+    },
+    "settings": {
+      "frames_requested": 200,
+      "warmup_discarded": 10,
+      "max_width_for_detection": 640,
+      "display_in_loop": false
+    },
+    "input": {
+      "source": "http://192.168.137.33:8080/video",
+      "source_type": "stream",
+      "device_reported_size": [
+        1280,
+        720
+      ],
+      "device_delivers_target_size": true,
+      "target_size": [
+        1280,
+        720
+      ],
+      "device_reported_fps_property": 25.0,
+      "frames_read": 210,
+      "frame_shape_processed": [
+        720,
+        1280,
+        3
+      ]
+    },
+    "stats": {
+      "frames_measured": 200,
+      "median_fps": 29.5,
+      "median_fps_per_frame": 31.59,
+      "mean_fps": 29.94,
+      "min_fps": 7.44,
+      "p5_fps": 8.61,
+      "capture_ms_median": 27.926,
+      "capture_ms_p95": 112.281,
+      "process_ms_median": 3.762,
+      "process_ms_p95": 5.207,
+      "total_ms_median": 31.647,
+      "total_ms_p95": 116.11,
+      "process_only_fps_median": 265.8
+    },
+    "verdict": {
+      "target_median_fps": "15.0",
+      "result_on_this_source": "PASS",
+      "live_camera_verified": "YES",
+      "scope": "LIVE source measured: this result applies to the tested camera and machine."
+    },
+    "definitions": {
+      "median_fps": "median of FPS counted over consecutive 1-second windows (burst-safe; same as FPSCounter.windowed_median_fps)",
+      "median_fps_per_frame": "median of per-frame 1/interval; over-estimates on cameras/streams that deliver buffered frames in bursts",
+      "capture_ms": "VideoSource.read(): camera wait or file decode + resize to target",
+      "process_ms": "preprocess_frame() only",
+      "total_ms": "capture_ms + process_ms (no display)"
+    }
+  },
+  "history": [
+    {
+      "run_id": "phone_ipcam",
+      "timestamp": "2026-12-19T21:25:35",
+      "input": {
+        "source": "http://192.168.137.33:8080/video",
+        "source_type": "stream",
+        "device_reported_size": [
+          1280,
+          720
+        ],
+        "device_delivers_target_size": true,
+        "target_size": [
+          1280,
+          720
+        ],
+        "device_reported_fps_property": 25.0,
+        "frames_read": 210,
+        "frame_shape_processed": [
+          720,
+          1280,
+          3
+        ]
+      },
+      "stats": {
+        "frames_measured": 200,
+        "median_fps": 29.5,
+        "median_fps_per_frame": 31.59,
+        "mean_fps": 29.94,
+        "min_fps": 7.44,
+        "p5_fps": 8.61,
+        "capture_ms_median": 27.926,
+        "capture_ms_p95": 112.281,
+        "process_ms_median": 3.762,
+        "process_ms_p95": 5.207,
+        "total_ms_median": 31.647,
+        "total_ms_p95": 116.11,
+        "process_only_fps_median": 265.8
+      },
+      "verdict": {
+        "target_median_fps": "15.0",
+        "result_on_this_source": "PASS",
+        "live_camera_verified": "YES",
+        "scope": "LIVE source measured: this result applies to the tested camera and machine."
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+run_id,timestamp,source_type,source,resolution,frames_measured,median_fps,median_fps_per_frame,mean_fps,min_fps,p5_fps,capture_ms_median,capture_ms_p95,process_ms_median,process_ms_p95,total_ms_median,total_ms_p95,process_only_fps_median,result,live_camera_verified
+phone_ipcam,2026-12-19T21:25:35,stream,http://192.168.137.33:8080/video,1280x720,200,29.5,31.59,29.94,7.44,8.61,27.926,112.281,3.762,5.207,31.647,116.11,265.8,PASS,YES

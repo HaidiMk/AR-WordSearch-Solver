@@ -1,0 +1,206 @@
+{
+  "reference_image": "01_ref_straight.png",
+  "exp1_speedup_and_tracking": {
+    "frames": 100,
+    "t3_median_ms": 99.96,
+    "t3_equiv_fps": 10.0,
+    "t4_overall_median_ms": 7.16,
+    "t4_overall_equiv_fps": 139.58,
+    "t4_track_median_ms": 7.14,
+    "t4_track_equiv_fps": 140.14,
+    "speedup_factor": 13.95,
+    "full_detect_frames": 2,
+    "full_detect_pct": 2.0,
+    "full_detect_pass_le_20pct": true,
+    "mean_track_error_px": 1.077,
+    "max_track_error_px": 2.485,
+    "words_found": 8,
+    "state_counts": {
+      "SEARCH": 0,
+      "LOCK": 1,
+      "READ": 2,
+      "TRACK": 97,
+      "LOST": 0
+    }
+  },
+  "exp2_anti_jitter": {
+    "smoothing_off": {
+      "rms_jitter_px": 1.855,
+      "max_jump_px": 2.85,
+      "series": [
+        2.175,
+        2.187,
+        1.493,
+        2.248,
+        2.841,
+        0.728,
+        2.594,
+        2.573,
+        1.604,
+        2.604,
+        1.906,
+        1.42,
+        0.224,
+        1.602,
+        2.071,
+        2.489,
+        1.396,
+        1.388,
+        2.737,
+        1.49,
+        2.077,
+        1.348,
+        0.991,
+        1.871,
+        1.178,
+        0.688,
+        1.203,
+        1.957,
+        1.254
+      ]
+    },
+    "smoothing_on": {
+      "rms_jitter_px": 0.363,
+      "max_jump_px": 0.841,
+      "series": [
+        0.836,
+        0.093,
+        0.446,
+        0.633,
+        0.459,
+        0.158,
+        0.568,
+        0.322,
+        0.195,
+        0.573,
+        0.265,
+        0.107,
+        0.035,
+        0.394,
+        0.463,
+        0.272,
+        0.146,
+        0.213,
+        0.547,
+        0.191,
+        0.335,
+        0.122,
+        0.167,
+        0.343,
+        0.144,
+        0.26,
+        0.363,
+        0.231,
+        0.101
+      ]
+    },
+    "jitter_reduction_pct": 80.4
+  },
+  "exp3_robustness": {
+    "blur_gate": {
+      "real_09_motion_blur": {
+        "warped_lap": 68.28,
+        "sobel_axis_ratio": 0.344,
+        "rejected_by_gate": true
+      }
+    },
+    "temporal_voting_noisy_sigma28": {
+      "vote_1_frames": {
+        "letter_acc_pct": 100.0,
+        "words_found": 8
+      },
+      "vote_3_frames": {
+        "letter_acc_pct": 100.0,
+        "words_found": 8
+      }
+    },
+    "partial_occlusion": {
+      "occlude_25pct": {
+        "frames_tracked": 15,
+        "frames_tested": 15,
+        "extra_full_detects": 0,
+        "min_inliers": 64
+      },
+      "occlude_35pct": {
+        "frames_tracked": 15,
+        "frames_tested": 15,
+        "extra_full_detects": 0,
+        "min_inliers": 50
+      }
+    },
+    "full_occlusion_reacq": {
+      "entered_lost": true,
+      "reacquired_in_1_frame": true,
+      "reacq_method": "orb",
+      "reacq_ms": 35.76,
+      "extra_reads_needed": 0
+    }
+  },
+  "exp4_min_cell_size_px": 18.5,
+  "exp4_sweep": [
+    {
+      "scale": 1.0,
+      "cell_px": 56.2,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.85,
+      "cell_px": 47.7,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.7,
+      "cell_px": 39.3,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.58,
+      "cell_px": 32.6,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.48,
+      "cell_px": 27.0,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.4,
+      "cell_px": 22.5,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.33,
+      "cell_px": 18.5,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 99.0,
+      "words_found": 8
+    },
+    {
+      "scale": 0.27,
+      "cell_px": 15.2,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 97.0,
+      "words_found": 6
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+noise_type,noise_label,filter,psnr_db,median_time_ms,laplacian_var
+gaussian_noise_sigma20,Gaussian Noise (sigma=20),Noisy (Baseline),22.19,0.0,8064.0
+gaussian_noise_sigma20,Gaussian Noise (sigma=20),Gaussian (5x5),30.72,0.11,61.8
+gaussian_noise_sigma20,Gaussian Noise (sigma=20),Median (5x5),30.43,0.804,166.3
+gaussian_noise_sigma20,Gaussian Noise (sigma=20),Bilateral (d=9),30.82,5.397,167.1
+salt_pepper_4pct,Salt & Pepper (4%),Noisy (Baseline),19.35,0.0,15197.4
+salt_pepper_4pct,Salt & Pepper (4%),Gaussian (5x5),28.67,0.1,89.7
+salt_pepper_4pct,Salt & Pepper (4%),Median (5x5),34.45,0.797,163.5
+salt_pepper_4pct,Salt & Pepper (4%),Bilateral (d=9),25.55,5.511,2754.5

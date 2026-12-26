@@ -1,0 +1,148 @@
+{
+  "reference_image": "01_ref_straight.png",
+  "exp1_reprojection_and_caching": {
+    "frames": 100,
+    "canvas_rebuild_count": 1,
+    "full_detect_pct": 2.0,
+    "static_snapshots_tested": 13,
+    "static_max_roundtrip_err_px": 1.373937754203542e-14,
+    "tracked_corner_reproj_mean_px": 1.065,
+    "tracked_corner_reproj_median_px": 0.971,
+    "tracked_corner_reproj_p95_px": 2.12,
+    "tracked_corner_reproj_max_px": 2.667,
+    "median_preprocess_ms": 2.88,
+    "median_track_ms": 3.51,
+    "median_ar_project_ms": 8.18,
+    "median_total_ms": 14.85,
+    "equiv_e2e_fps": 67.35
+  },
+  "exp2_occlusion_masking": {
+    "synthetic_hand": {
+      "recall_pct": 100.0,
+      "iou_pct": 89.32,
+      "paper_fp_pct": 3.01
+    },
+    "synthetic_dark_pen": {
+      "recall_pct": 94.14,
+      "iou_pct": 76.45,
+      "paper_fp_pct": 1.43
+    },
+    "dim_0.45x_false_occ_pct": 0.0,
+    "diagonal_shadow_false_occ_pct": 0.0
+  },
+  "exp3_max_reliable_tilt_deg": 65,
+  "exp3_tilt_sweep": [
+    {
+      "tilt_deg": 0,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.0
+    },
+    {
+      "tilt_deg": 5,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.17
+    },
+    {
+      "tilt_deg": 10,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.32
+    },
+    {
+      "tilt_deg": 15,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.41
+    },
+    {
+      "tilt_deg": 20,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.63
+    },
+    {
+      "tilt_deg": 25,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.71
+    },
+    {
+      "tilt_deg": 30,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 99.0,
+      "words_found": 8,
+      "corner_err_px": 0.79
+    },
+    {
+      "tilt_deg": 35,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 99.0,
+      "words_found": 8,
+      "corner_err_px": 0.87
+    },
+    {
+      "tilt_deg": 40,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 0.99
+    },
+    {
+      "tilt_deg": 45,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 99.0,
+      "words_found": 8,
+      "corner_err_px": 1.03
+    },
+    {
+      "tilt_deg": 50,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 1.09
+    },
+    {
+      "tilt_deg": 55,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 1.2
+    },
+    {
+      "tilt_deg": 60,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 1.34
+    },
+    {
+      "tilt_deg": 65,
+      "grid_detected": true,
+      "dims_correct": true,
+      "letter_acc_pct": 100.0,
+      "words_found": 8,
+      "corner_err_px": 1.34
+    }
+  ]
+}

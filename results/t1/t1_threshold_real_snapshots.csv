@@ -1,0 +1,15 @@
+image,otsu_foreground_pct,adaptive_foreground_pct
+01_normal_90ccw.png,60.47,7.32
+01_ref_straight.png,32.38,6.48
+02_rot_30deg.png,30.42,5.43
+02_rotated_diagonal_cropped.png,55.17,5.79
+03_rot_45deg.png,28.06,5.62
+03_rotated_180deg.png,23.82,5.55
+04_partial_shadow.png,43.81,5.98
+04_rotated_90cw.png,53.47,5.31
+05_low_light.png,7.78,7.04
+06_occlusion_pen.png,61.69,6.23
+07_far_distance.png,54.34,4.58
+08_close_distance.png,60.44,7.71
+09_motion_blur_real.png,62.27,5.95
+10_no_grid_empty_desk.png,65.74,0.16

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تقرير تجارب المرحلة T1 - AR Word Search Solver</title>
+<style>
+  body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f3f6fb; color: #1e293b; margin: 0; padding: 28px; line-height: 1.7; }
+  .wrap { max-width: 1120px; margin: auto; }
+  .hero { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; padding: 26px 32px; border-radius: 16px; margin-bottom: 24px; }
+  .hero h1 { margin: 0 0 6px; font-size: 26px; }
+  .hero p { margin: 0; opacity: 0.9; font-size: 14px; }
+  .card { background: #fff; border-radius: 14px; padding: 22px 26px; margin-bottom: 22px; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
+  h2 { color: #1d4ed8; margin-top: 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; font-size: 20px; }
+  .note { background: #eff6ff; border-right: 4px solid #2563eb; padding: 12px 16px; border-radius: 8px; margin: 14px 0; font-size: 14.5px; }
+  img { width: 100%; border-radius: 10px; border: 1px solid #e2e8f0; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; direction: ltr; text-align: center; }
+  th { background: #1e293b; color: #fff; padding: 10px; }
+  td { padding: 9px; border-bottom: 1px solid #e2e8f0; }
+  tr:nth-child(even) { background: #f8fafc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>نتائج تجارب المرحلة الأولى (T1: Video Pipeline &amp; Preprocessing)</h1>
+    <p>الصورة المختبرة: <code>01_ref_straight.png</code> | الأبعاد: 1280×720 بكسل</p>
+  </div>
+
+  <div class="card">
+    <h2>1. مقارنة فلاتر التنعيم (Gaussian vs Median vs Bilateral)</h2>
+    <div class="note"><strong>الخلاصة:</strong> مع ضجيج Gaussian أعلى PSNR كان للفلتر <b>Bilateral (d=9)</b>، ومع الضجيج النبضي (Salt &amp; Pepper) كان للفلتر <b>Median (5x5)</b>. <b>Bilateral</b> أبطأ من Gaussian بحوالي <b>49 مرة</b> (5.40 ms مقابل 0.11 ms). لذلك نستعمل <b>Gaussian (5x5)</b> في الحلقة المباشرة، وفي الضجيج النبضي يعطي PSNR = 28.67 dB.</div>
+    <img src="t1_filters_visual.png" alt="Filter Visual Comparison">
+    <img src="t1_filters_chart.png" alt="Filter PSNR and Speed Charts">
+    <table>
+      <tr><th>Noise Type</th><th>Filter</th><th>PSNR (dB)</th><th>Median Time (ms)</th><th>Sharpness (LapVar)</th></tr>
+      <tr><td>Gaussian Noise (sigma=20)</td><td>Noisy (Baseline)</td><td>22.19</td><td>0.0</td><td>8064.0</td></tr>
+<tr><td>Gaussian Noise (sigma=20)</td><td>Gaussian (5x5)</td><td>30.72</td><td>0.11</td><td>61.8</td></tr>
+<tr><td>Gaussian Noise (sigma=20)</td><td>Median (5x5)</td><td>30.43</td><td>0.804</td><td>166.3</td></tr>
+<tr><td>Gaussian Noise (sigma=20)</td><td>Bilateral (d=9)</td><td>30.82</td><td>5.397</td><td>167.1</td></tr>
+<tr><td>Salt & Pepper (4%)</td><td>Noisy (Baseline)</td><td>19.35</td><td>0.0</td><td>15197.4</td></tr>
+<tr><td>Salt & Pepper (4%)</td><td>Gaussian (5x5)</td><td>28.67</td><td>0.1</td><td>89.7</td></tr>
+<tr><td>Salt & Pepper (4%)</td><td>Median (5x5)</td><td>34.45</td><td>0.797</td><td>163.5</td></tr>
+<tr><td>Salt & Pepper (4%)</td><td>Bilateral (d=9)</td><td>25.55</td><td>5.511</td><td>2754.5</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>2. مقارنة Otsu مع Adaptive Threshold تحت إضاءة غير متجانسة (ظل صناعي)</h2>
+    <div class="note"><strong>الخلاصة:</strong> على لوحة مصنوعة برسم معروف (Ground Truth) تحت ظل تدرجي، Otsu يحقق IoU = <b>0.111</b> بينما Adaptive يحقق <b>0.864</b>. نسبة الحبر الحقيقية 4.9%، ونسبة ما صنّفه Otsu 42.3%.
+    المرجع هنا رسم مُولَّد مع قناع حبر معروف، فكلا الطريقتين تُقارنان بنفس الإجابة الصحيحة.</div>
+    <img src="t1_threshold_visual.png" alt="Otsu vs Adaptive">
+    <table>
+      <tr><th>Method</th><th>IoU vs ground truth</th><th>Foreground %</th><th>Ground truth %</th><th>Median Time (ms)</th></tr>
+      <tr><td>Otsu Threshold (Global)</td><td>0.1105</td><td>42.34</td><td>4.89</td><td>0.503</td></tr>
+<tr><td>Adaptive Gaussian (Local)</td><td>0.8638</td><td>4.23</td><td>4.89</td><td>3.017</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>2b. Otsu مقابل Adaptive على سكرينات حقيقية (ظل فعلي)</h2>
+    <div class="note"><strong>ملاحظة:</strong> لا توجد إجابة صحيحة (Ground Truth) للصور الحقيقية، لذلك نعرض نسبة الحبر فقط.
+    Otsu يعطي نسب أعلى بكثير لأنه يعتبر الظل والخلفية حبراً. الصورة example_2 مثال واضح: خلفيتها معدن مُفرَّش يُصنَّف كحبر عند Otsu.</div>
+    <table>
+      <tr><th>Image</th><th>Otsu FG %</th><th>Adaptive FG %</th></tr>
+      <tr><td>01_normal_90ccw.png</td><td>60.47</td><td>7.32</td></tr>
+<tr><td>01_ref_straight.png</td><td>32.38</td><td>6.48</td></tr>
+<tr><td>02_rot_30deg.png</td><td>30.42</td><td>5.43</td></tr>
+<tr><td>02_rotated_diagonal_cropped.png</td><td>55.17</td><td>5.79</td></tr>
+<tr><td>03_rot_45deg.png</td><td>28.06</td><td>5.62</td></tr>
+<tr><td>03_rotated_180deg.png</td><td>23.82</td><td>5.55</td></tr>
+<tr><td>04_partial_shadow.png</td><td>43.81</td><td>5.98</td></tr>
+<tr><td>04_rotated_90cw.png</td><td>53.47</td><td>5.31</td></tr>
+<tr><td>05_low_light.png</td><td>7.78</td><td>7.04</td></tr>
+<tr><td>06_occlusion_pen.png</td><td>61.69</td><td>6.23</td></tr>
+<tr><td>07_far_distance.png</td><td>54.34</td><td>4.58</td></tr>
+<tr><td>08_close_distance.png</td><td>60.44</td><td>7.71</td></tr>
+<tr><td>09_motion_blur_real.png</td><td>62.27</td><td>5.95</td></tr>
+<tr><td>10_no_grid_empty_desk.png</td><td>65.74</td><td>0.16</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>3. أثر الـ Motion Blur المصطنع على وضوح الحروف</h2>
+    <div class="note"><strong>الخلاصة:</strong> عند k=21 (زاوية 15°) تنزل الحدة Laplacian من <b>203.0</b> إلى <b>8.0</b>. هذا المقياس سيُستعمل في T4 لرفض الإطارات المهتزة.</div>
+    <img src="t1_motion_blur_visual.png" alt="Motion Blur Visual">
+    <img src="t1_motion_blur_chart.png" alt="Motion Blur Curve">
+    <table>
+      <tr><th>Kernel Size (k)</th><th>Angle (deg)</th><th>PSNR (dB)</th><th>Laplacian Variance</th></tr>
+      <tr><td>0</td><td>0.0</td><td>-</td><td>203.0</td></tr>
+<tr><td>5</td><td>15.0</td><td>32.32</td><td>40.8</td></tr>
+<tr><td>9</td><td>15.0</td><td>27.95</td><td>20.6</td></tr>
+<tr><td>15</td><td>15.0</td><td>25.04</td><td>11.0</td></tr>
+<tr><td>21</td><td>15.0</td><td>23.98</td><td>8.0</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

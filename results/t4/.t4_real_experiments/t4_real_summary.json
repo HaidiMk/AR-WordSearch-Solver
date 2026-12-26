@@ -1,0 +1,18 @@
+{
+  "data_source": "real_video",
+  "video_file": "real_tracking.mp4",
+  "frames_processed": 400,
+  "full_detect_pct": 1.0,
+  "median_frame_ms": 8.31,
+  "median_track_only_ms": 8.3,
+  "equiv_fps": 120.34,
+  "blur_rejected_frames": 0,
+  "max_words_found": "8/9",
+  "state_counts": {
+    "LOCK": 2,
+    "READ": 4,
+    "TRACK": 393,
+    "LOST": 1
+  },
+  "mean_track_inliers": 120.99
+}

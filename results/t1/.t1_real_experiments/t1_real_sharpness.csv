@@ -1,0 +1,16 @@
+image,data_source,laplacian_var,edge_density_pct,otsu_ink_pct,adaptive_ink_pct
+01_normal_90ccw.png,real_snapshot,1056.44,5.76,61.08,7.86
+01_ref_straight.png,real_snapshot,693.97,4.93,32.75,7.53
+02_rot_30deg.png,real_snapshot,918.47,5.2,30.39,6.97
+02_rotated_diagonal_cropped.png,real_snapshot,580.19,6.06,56.15,7.23
+03_rot_45deg.png,real_snapshot,1000.78,5.27,28.31,7.13
+03_rotated_180deg.png,real_snapshot,948.51,4.66,24.46,6.66
+04_partial_shadow.png,real_snapshot,542.41,4.63,43.59,7.51
+04_rotated_90cw.png,real_snapshot,921.83,4.72,54.25,6.27
+05_low_light.png,real_snapshot,347.84,5.63,7.89,7.61
+06_occlusion_pen.png,real_snapshot,936.88,5.65,61.84,7.31
+07_far_distance.png,real_snapshot,575.27,4.4,54.76,5.88
+08_close_distance.png,real_snapshot,808.24,5.99,60.52,8.52
+09_motion_blur_real.png,real_snapshot,203.1,7.23,62.21,7.98
+10_no_grid_empty_desk.png,real_snapshot,34.1,0.0,65.7,0.57
+11_occlusion_object.png.png,real_snapshot,283.83,7.51,21.68,8.31

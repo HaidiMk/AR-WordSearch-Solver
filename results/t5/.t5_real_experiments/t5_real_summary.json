@@ -1,0 +1,33 @@
+{
+  "real_occlusion_snapshots": [
+    {
+      "case": "Real Pen Occlusion",
+      "image": "06_occlusion_pen.png",
+      "data_source": "real_snapshot",
+      "words_projected": "8/9",
+      "occlusion_coverage_pct": 0.0,
+      "project_mask_off_ms": 6.5,
+      "project_mask_on_ms": 9.58
+    },
+    {
+      "case": "Real Object Occlusion",
+      "image": "11_occlusion_object.png.png",
+      "data_source": "real_snapshot",
+      "words_projected": "8/9",
+      "occlusion_coverage_pct": 15.9,
+      "project_mask_off_ms": 4.58,
+      "project_mask_on_ms": 28.51
+    }
+  ],
+  "real_video_e2e": {
+    "data_source": "real_video",
+    "video_file": "real_tracking.mp4",
+    "frames_processed": 400,
+    "frames_with_ar_overlay": 398,
+    "ar_coverage_pct": 99.5,
+    "median_ar_overlay_ms": 14.91,
+    "median_e2e_ms": 23.36,
+    "e2e_equiv_fps": 42.81,
+    "mean_occlusion_pct": 8.36
+  }
+}

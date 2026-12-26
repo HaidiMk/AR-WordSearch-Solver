@@ -1,0 +1,3 @@
+case,image,data_source,words_projected,occlusion_coverage_pct,project_mask_off_ms,project_mask_on_ms
+Real Pen Occlusion,06_occlusion_pen.png,real_snapshot,8/9,0.0,6.5,9.58
+Real Object Occlusion,11_occlusion_object.png.png,real_snapshot,8/9,15.9,4.58,28.51

@@ -1,0 +1,193 @@
+{
+  "image": "01_ref_straight.png",
+  "shape": [
+    720,
+    1280
+  ],
+  "filters": [
+    {
+      "noise_type": "gaussian_noise_sigma20",
+      "noise_label": "Gaussian Noise (sigma=20)",
+      "filter": "Noisy (Baseline)",
+      "psnr_db": 22.19,
+      "median_time_ms": 0.0,
+      "laplacian_var": 8064.0
+    },
+    {
+      "noise_type": "gaussian_noise_sigma20",
+      "noise_label": "Gaussian Noise (sigma=20)",
+      "filter": "Gaussian (5x5)",
+      "psnr_db": 30.72,
+      "median_time_ms": 0.11,
+      "laplacian_var": 61.8
+    },
+    {
+      "noise_type": "gaussian_noise_sigma20",
+      "noise_label": "Gaussian Noise (sigma=20)",
+      "filter": "Median (5x5)",
+      "psnr_db": 30.43,
+      "median_time_ms": 0.804,
+      "laplacian_var": 166.3
+    },
+    {
+      "noise_type": "gaussian_noise_sigma20",
+      "noise_label": "Gaussian Noise (sigma=20)",
+      "filter": "Bilateral (d=9)",
+      "psnr_db": 30.82,
+      "median_time_ms": 5.397,
+      "laplacian_var": 167.1
+    },
+    {
+      "noise_type": "salt_pepper_4pct",
+      "noise_label": "Salt & Pepper (4%)",
+      "filter": "Noisy (Baseline)",
+      "psnr_db": 19.35,
+      "median_time_ms": 0.0,
+      "laplacian_var": 15197.4
+    },
+    {
+      "noise_type": "salt_pepper_4pct",
+      "noise_label": "Salt & Pepper (4%)",
+      "filter": "Gaussian (5x5)",
+      "psnr_db": 28.67,
+      "median_time_ms": 0.1,
+      "laplacian_var": 89.7
+    },
+    {
+      "noise_type": "salt_pepper_4pct",
+      "noise_label": "Salt & Pepper (4%)",
+      "filter": "Median (5x5)",
+      "psnr_db": 34.45,
+      "median_time_ms": 0.797,
+      "laplacian_var": 163.5
+    },
+    {
+      "noise_type": "salt_pepper_4pct",
+      "noise_label": "Salt & Pepper (4%)",
+      "filter": "Bilateral (d=9)",
+      "psnr_db": 25.55,
+      "median_time_ms": 5.511,
+      "laplacian_var": 2754.5
+    }
+  ],
+  "thresholding": [
+    {
+      "method": "Otsu Threshold (Global)",
+      "iou_vs_ground_truth": 0.1105,
+      "foreground_pct": 42.34,
+      "ground_truth_pct": 4.89,
+      "median_time_ms": 0.503
+    },
+    {
+      "method": "Adaptive Gaussian (Local)",
+      "iou_vs_ground_truth": 0.8638,
+      "foreground_pct": 4.23,
+      "ground_truth_pct": 4.89,
+      "median_time_ms": 3.017
+    }
+  ],
+  "thresholding_real_snapshots": [
+    {
+      "image": "01_normal_90ccw.png",
+      "otsu_foreground_pct": 60.47,
+      "adaptive_foreground_pct": 7.32
+    },
+    {
+      "image": "01_ref_straight.png",
+      "otsu_foreground_pct": 32.38,
+      "adaptive_foreground_pct": 6.48
+    },
+    {
+      "image": "02_rot_30deg.png",
+      "otsu_foreground_pct": 30.42,
+      "adaptive_foreground_pct": 5.43
+    },
+    {
+      "image": "02_rotated_diagonal_cropped.png",
+      "otsu_foreground_pct": 55.17,
+      "adaptive_foreground_pct": 5.79
+    },
+    {
+      "image": "03_rot_45deg.png",
+      "otsu_foreground_pct": 28.06,
+      "adaptive_foreground_pct": 5.62
+    },
+    {
+      "image": "03_rotated_180deg.png",
+      "otsu_foreground_pct": 23.82,
+      "adaptive_foreground_pct": 5.55
+    },
+    {
+      "image": "04_partial_shadow.png",
+      "otsu_foreground_pct": 43.81,
+      "adaptive_foreground_pct": 5.98
+    },
+    {
+      "image": "04_rotated_90cw.png",
+      "otsu_foreground_pct": 53.47,
+      "adaptive_foreground_pct": 5.31
+    },
+    {
+      "image": "05_low_light.png",
+      "otsu_foreground_pct": 7.78,
+      "adaptive_foreground_pct": 7.04
+    },
+    {
+      "image": "06_occlusion_pen.png",
+      "otsu_foreground_pct": 61.69,
+      "adaptive_foreground_pct": 6.23
+    },
+    {
+      "image": "07_far_distance.png",
+      "otsu_foreground_pct": 54.34,
+      "adaptive_foreground_pct": 4.58
+    },
+    {
+      "image": "08_close_distance.png",
+      "otsu_foreground_pct": 60.44,
+      "adaptive_foreground_pct": 7.71
+    },
+    {
+      "image": "09_motion_blur_real.png",
+      "otsu_foreground_pct": 62.27,
+      "adaptive_foreground_pct": 5.95
+    },
+    {
+      "image": "10_no_grid_empty_desk.png",
+      "otsu_foreground_pct": 65.74,
+      "adaptive_foreground_pct": 0.16
+    }
+  ],
+  "motion_blur": [
+    {
+      "kernel_size": 0,
+      "angle_deg": 0.0,
+      "psnr_db": null,
+      "laplacian_var": 203.0
+    },
+    {
+      "kernel_size": 5,
+      "angle_deg": 15.0,
+      "psnr_db": 32.32,
+      "laplacian_var": 40.8
+    },
+    {
+      "kernel_size": 9,
+      "angle_deg": 15.0,
+      "psnr_db": 27.95,
+      "laplacian_var": 20.6
+    },
+    {
+      "kernel_size": 15,
+      "angle_deg": 15.0,
+      "psnr_db": 25.04,
+      "laplacian_var": 11.0
+    },
+    {
+      "kernel_size": 21,
+      "angle_deg": 15.0,
+      "psnr_db": 23.98,
+      "laplacian_var": 8.0
+    }
+  ]
+}

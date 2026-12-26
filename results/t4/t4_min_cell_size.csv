@@ -1,0 +1,9 @@
+scale,cell_px,grid_detected,dims_correct,letter_acc_pct,words_found
+1.0,56.2,True,True,100.0,8
+0.85,47.7,True,True,100.0,8
+0.7,39.3,True,True,100.0,8
+0.58,32.6,True,True,100.0,8
+0.48,27.0,True,True,100.0,8
+0.4,22.5,True,True,100.0,8
+0.33,18.5,True,True,99.0,8
+0.27,15.2,True,True,97.0,6

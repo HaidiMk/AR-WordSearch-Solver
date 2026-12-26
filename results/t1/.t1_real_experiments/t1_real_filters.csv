@@ -1,0 +1,4 @@
+filter,data_source,median_time_ms,sharpness_retention_pct,edge_retention_pct
+Gaussian (5x5),real_snapshots (n=15),0.05,8.16,81.93
+Median (5x5),real_snapshots (n=15),0.293,30.25,69.34
+Bilateral (d=9),real_snapshots (n=15),5.173,9.58,57.0

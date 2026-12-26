@@ -1,0 +1,16 @@
+image,grid,gt_rot_deg,pred_rot_deg,rot_correct,baseline_top1_pct,baseline_top3_pct,enhanced_top1_pct,enhanced_top3_pct,words_found_base,words_found_enh,exact_enh,tolerant_enh,robot_false_positive,time_ms_enh
+example_1.png,10x10,0,0,True,100.0,100.0,100.0,100.0,8,8,8,0,False,76.3
+example_2.jpg,12x12,0,0,True,100.0,100.0,99.31,100.0,8,8,8,0,False,111.7
+01_normal_90ccw.png,10x10,90,90,True,100.0,100.0,100.0,100.0,8,8,8,0,False,84.5
+01_ref_straight.png,10x10,0,0,True,100.0,100.0,100.0,100.0,8,8,8,0,False,90.8
+02_rot_30deg.png,10x10,0,0,True,100.0,100.0,100.0,100.0,8,8,8,0,False,84.1
+03_rot_45deg.png,10x10,90,90,True,100.0,100.0,99.0,100.0,8,8,7,1,False,81.4
+03_rotated_180deg.png,10x10,180,180,True,100.0,100.0,100.0,100.0,8,8,8,0,False,84.4
+04_partial_shadow.png,10x10,0,0,True,95.0,96.0,95.0,95.0,7,7,7,0,False,79.6
+04_rotated_90cw.png,10x10,270,270,True,100.0,100.0,100.0,100.0,8,8,8,0,False,77.3
+05_low_light.png,10x10,90,90,True,99.0,100.0,100.0,100.0,8,8,8,0,False,79.2
+06_occlusion_pen.png,10x10,90,90,True,90.0,91.0,89.0,91.0,5,5,4,1,False,81.8
+07_far_distance.png,10x10,90,90,True,100.0,100.0,100.0,100.0,8,8,8,0,False,77.1
+08_close_distance.png,10x10,90,90,True,99.0,100.0,100.0,100.0,8,8,8,0,False,80.1
+09_motion_blur_real.png,10x10,90,0,False,39.0,53.0,33.0,51.0,0,0,0,0,False,78.3
+11_occlusion_object.png.png,10x10,0,0,True,67.0,70.0,67.0,71.0,2,2,2,0,False,77.0
